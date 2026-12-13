@@ -1,0 +1,405 @@
+# M1 learning guide: the EU gas balance, storage side
+
+This guide walks through everything in the M1 pull request. Read it next to the code.
+The goal is that you can explain every file and every query back in your own words.
+
+**Contents**
+
+1. [What M1 builds and why](#1-what-m1-builds-and-why)
+2. [How to run and review it](#2-how-to-run-and-review-it)
+3. [File map](#3-file-map)
+4. [The loader, line by line](#4-the-loader-line-by-line)
+5. [The three SQL queries, with real rows](#5-the-three-sql-queries-with-real-rows)
+6. [The build script and its checks](#6-the-build-script-and-its-checks)
+7. [What the data says, and the gap explained](#7-what-the-data-says-and-the-gap-explained)
+8. [What's not in this PR yet](#8-whats-not-in-this-pr-yet)
+9. [Change-it-yourself exercises](#9-change-it-yourself-exercises)
+10. [Quiz](#10-quiz)
+
+---
+
+## 1. What M1 builds and why
+
+The European gas balance is one equation:
+
+> **supply − demand = storage change**
+
+Gas that arrives and isn't burned goes into storage. Gas that is burned and didn't arrive
+comes out of storage. So storage is where every imbalance in Europe ends up, and that is why
+storage levels move TTF.
+
+M1's job is to rebuild that equation day by day. This PR builds the side we can measure
+with the data we have today, **storage change**, and checks it two independent ways.
+It also answers the first question any trader asks about storage: *is it high or low for the
+time of year?*
+
+Data: AGSI+ (from Gas Infrastructure Europe), EU total, one row per gas day,
+1 Jan 2021 to 11 Dec 2026.
+
+## 2. How to run and review it
+
+In the VS Code terminal, from `~/code/energy-signal-chain`:
+
+```bash
+git fetch origin
+git checkout claude/project-thread-2l6i1h
+source .venv/bin/activate
+python scripts/build_m1.py
+```
+
+- `git fetch origin` downloads the new branch from GitHub without changing your files.
+- `git checkout <branch>` switches your folder to that branch, so you see the PR's files.
+- `source .venv/bin/activate` turns on the project's Python, with DuckDB installed.
+- `python scripts/build_m1.py` rebuilds the database from the CSV.
+
+You should see 2171 rows loaded, three SQL files run, five checks marked `PASS`, then two
+small tables. If anything says `FAIL` or shows an error, copy the last ~10 lines to me.
+
+To go back to your main branch afterwards: `git checkout main`.
+
+**How a pro review works:** open the PR on GitHub, go to *Files changed*, and leave a comment
+on any line you don't follow (click the `+` next to the line). A question on a line is a
+normal review comment, not a sign you're behind.
+
+## 3. File map
+
+The flow is: **CSV → load → SQL transforms → checks → tables you can query.**
+
+| File | Job | Reads | Writes |
+|---|---|---|---|
+| `data/raw/StorageData_GIE_...csv` | The raw AGSI+ download. Never edited by hand. | | |
+| `scripts/load_storage.py` | Turns the CSV into a clean table | the CSV | `eu_storage` |
+| `sql/01_storage_balance.sql` | Daily balance and the data-quality gap | `eu_storage` | `eu_storage_balance` |
+| `sql/02_storage_vs_history.sql` | Today vs the same day in past 5 years | `eu_storage` | `eu_storage_vs_history` |
+| `sql/03_monthly_balance.sql` | Daily balance rolled up to months | `eu_storage_balance` | `eu_storage_monthly` |
+| `scripts/build_m1.py` | Runs everything above in order, then checks | all | all |
+| `scripts/show.py` | Prints any query's result, read-only | any table | nothing |
+
+**Why SQL lives in its own `.sql` files:** Evidence.dev, which builds the website later,
+runs SQL files. Keeping the logic in SQL now means the same queries feed the site with no rewrite.
+
+**Why the files are numbered:** `03` reads the table that `01` makes, so `01` has to run
+first. `build_m1.py` runs them in name order, and the numbers set that order.
+
+`scripts/hello_duckdb.py` and `scripts/peek_storage.py` are your M0 practice files.
+They're untouched.
+
+## 4. The loader, line by line
+
+Open `scripts/load_storage.py`. It has four functions. A function is a named block of code
+you can run by calling its name.
+
+**`REPO_ROOT = Path(__file__).resolve().parent.parent`**
+`__file__` is this script's own location. `.parent` goes up one folder (to `scripts/`),
+the second `.parent` goes up again (to the project folder). Building paths from here means
+the script finds `data/` even if you run it from another folder.
+
+**`latest_storage_csv()`**
+Lists every file in `data/raw/` whose name matches `StorageData_GIE_*.csv` (the `*` means
+"anything here"), sorts them, and takes the last. Because AGSI+ puts the end date in the file
+name, the last one alphabetically is the newest. When you download a fresh file, you just save
+it next to the old one and rerun. No code change.
+
+**`read_storage_csv(con, csv_path)`**
+One SQL query that does three things:
+
+```sql
+SELECT "Gas in storage (TWh)"::DOUBLE AS storage_twh, ...
+FROM read_csv('...csv', delim = ';', header = true)
+```
+
+- `read_csv(..., delim = ';')`: AGSI+ separates columns with semicolons, not commas.
+- `"Gas in storage (TWh)"`: double quotes are needed because the CSV header has spaces and brackets.
+- `::DOUBLE` / `::DATE`: "treat this as a number / a date". Without it, sorting dates or
+  doing maths could go wrong.
+- `AS storage_twh`: gives the column a short name we use everywhere after.
+
+We keep 8 of the 13 CSV columns. `Status` is kept because AGSI+ marks each day as `C`
+(confirmed) or `E` (estimated), and estimated days can be revised later.
+
+**`read_storage_api(con)`**
+An empty slot for when the GIE API key arrives. It must return the same 8 columns in the same
+units. Then `build_m1.py` changes from `source="csv"` to `source="api"` and nothing else moves.
+
+**`load_storage(con, source)`**
+Picks the reader, then:
+
+```python
+con.sql("DROP TABLE IF EXISTS eu_storage")
+rows.order("date").to_table("eu_storage")
+```
+
+Delete the old table, then save the new rows sorted by date. Deleting first means running
+the build twice gives the same table, not double the rows. (This property has a name:
+*idempotent*. Daily automated jobs need it.)
+
+**`if __name__ == "__main__":`**
+This block runs only when you run the file directly (`python scripts/load_storage.py`).
+When `build_m1.py` imports the file, it is skipped, so it doesn't load twice.
+
+## 5. The three SQL queries, with real rows
+
+### 5.1 `01_storage_balance.sql`: the daily balance
+
+**In plain words:** for each day, work out storage change two ways and see how far apart they are.
+
+- **Way 1, net flow** = injection − withdrawal. What operators metered going in and out.
+- **Way 2, reported change** = today's stock − yesterday's stock.
+
+If the data is consistent, the two match. The difference is the **gap**.
+
+The key new SQL tool is **`LAG`**:
+
+```sql
+LAG(storage_twh) OVER (ORDER BY date) AS prev_storage_twh
+```
+
+`OVER (ORDER BY date)` lines the rows up by date. `LAG(x)` then reads `x` from the row
+just before. So each day gets yesterday's stock next to it. The first day (1 Jan 2021) has no
+row before it, so it gets `NULL` (empty).
+
+`WITH with_previous_day AS (...)` is a named step: it builds a temporary result we can then
+select from, so the query reads top to bottom in two stages.
+
+**Worked example, real rows:**
+
+| date | opening stock (TWh) | closing stock (TWh) | injection (GWh/d) | withdrawal (GWh/d) |
+|---|---|---|---|---|
+| 2026-12-10 | 666.3829 | 661.6738 | 646.05 | 5,113.7 |
+| 2026-12-11 | 661.6738 | 657.2360 | 397.91 | 4,904.3 |
+
+For 11 Dec 2026:
+
+- net flow = 397.91 − 4,904.3 = **−4,506.4 GWh**
+- reported change = (657.236 − 661.6738) × 1,000 = **−4,437.8 GWh** (× 1,000 turns TWh into GWh)
+- gap = −4,437.8 − (−4,506.4) = **+68.6 GWh**, about 1.5% of the day's flow
+
+The stock fell a little less than the metered flows say. Small gaps like this are normal.
+
+**Which day does the stock belong to?** The CSV column is called "Gas Day Start", which
+suggests the stock is measured at the *start* of the day. I tested both readings across all
+2,170 days. Matching day D's flows to (stock on D − stock on D−1) gives an average gap of
+0.13 TWh. Matching them to (stock on D+1 − stock on D) gives 0.65 TWh, five times worse.
+So in this file the stock is reported *after* that day's flows, and the query uses that.
+Always test an assumption like this against the data instead of trusting the column name.
+
+The query also adds:
+
+- `gas_year`: the industry year runs 1 Oct to 30 Sep, so 11 Dec 2026 is in **2026/27**.
+- `season`: `winter` (Oct to Mar, withdrawal season) or `summer` (Apr to Sep, injection season).
+- `capacity_change_twh`: how much declared storage capacity moved since yesterday. Used in section 7.
+
+### 5.2 `02_storage_vs_history.sql`: high or low for the time of year?
+
+**In plain words:** for every day, find the same calendar day in each of the 5 previous
+years and take the lowest, average and highest fill level. That band is the "5-year range"
+every storage chart shows.
+
+The new SQL tool is a **self-join**: the table `eu_storage` is joined to itself. One copy is
+called `cur` (the day we're looking at), the other `past` (older days). The join condition
+picks the matching past rows:
+
+```sql
+ON  month(past.date) = month(cur.date)
+AND day(past.date)   = day(cur.date)
+AND year(past.date) BETWEEN year(cur.date) - 5 AND year(cur.date) - 1
+```
+
+Same month, same day, and a year from 5 years back up to last year. Then
+`GROUP BY cur.date` squeezes those (up to 5) past rows into one row with `min`, `avg`, `max`.
+
+`LEFT JOIN` (not plain `JOIN`) keeps a current day even when no past rows exist. Without it,
+all of 2021 would vanish, because the data starts in 2021.
+
+**Worked example, real rows, 11 December:**
+
+| year | full % on 11 Dec |
+|---|---|
+| 2021 | 61.55 |
+| 2022 | 88.06 |
+| 2023 | 90.29 |
+| 2024 | 80.16 |
+| 2025 | 70.84 |
+| **2026** | **58.04** |
+
+For 11 Dec 2026, the past rows are 2021 to 2025: min **61.55**, max **90.29**,
+average **78.18**. So 2026 sits **20.1 points below average and below the bottom of the
+5-year range**. That is the tightness signal M2 will put odds on.
+
+`years_in_range` is there to be honest: for 11 Dec 2025 only 4 past years exist (2021 to 2024),
+so its "5-year" range is really a 4-year one.
+
+### 5.3 `03_monthly_balance.sql`: the balance by month
+
+**In plain words:** add up each month's daily flows, and note the stock at the start and end
+of the month.
+
+- `date_trunc('month', date)` turns every date into the 1st of its month, so all November
+  days get the same label and `GROUP BY` puts them together.
+- `sum(injection_gwh) / 1000`: daily GWh added over the month gives GWh, ÷ 1,000 gives TWh.
+- `arg_min(opening_storage_twh, date)`: "the opening stock on the earliest date of the month".
+  `arg_max(storage_twh, date)`: "the stock on the latest date".
+
+**Worked example, November 2026 (30 days):**
+
+| injection | withdrawal | net flow | opening stock | closing stock | total gap |
+|---|---|---|---|---|---|
+| 11.7 TWh | 127.9 TWh | −116.2 TWh | 845.3 TWh | 730.6 TWh | +1.5 TWh |
+
+The bookkeeping closes exactly: 845.3 − 116.2 + 1.5 = 730.6. Fill fell from 74.6% at the end
+of October to 64.5% at the end of November.
+
+## 6. The build script and its checks
+
+`scripts/build_m1.py` is the one command. Its `main()` function reads top to bottom:
+load, run SQL files, check, print a summary.
+
+**The checks** are a list of questions whose right answer is "0 bad rows":
+
+| Check | The SQL idea |
+|---|---|
+| every date appears once | rows − distinct dates should be 0 |
+| no gaps in the calendar | days from first to last date − rows should be 0 |
+| fill between 0% and 100% | count rows outside that |
+| no empty stock or flows | count rows with `NULL` |
+| stock never above capacity | count rows where stock > capacity |
+
+If any check fails, the script stops and returns exit code 1. Later, GitHub Actions will read
+that code and mark the daily refresh as failed, so bad data never reaches the website silently.
+
+**The summary** prints the latest day against its 5-year range, and how well flows explain
+stock changes (median gap, median flow and their correlation). A quick look tells you if a new
+download looks sane.
+
+## 7. What the data says, and the gap explained
+
+**The gap is small.** Across 2,170 days, the median gap is 29 GWh/d against a median daily
+flow of about 3,000 GWh/d, and the correlation between net flow and reported change is 0.995.
+AGSI+ is internally consistent.
+
+**Where the big gaps are, and why.** The largest gaps cluster on **31 March and 1 April**
+every year: for example 31 Mar 2024 (−6,447 GWh) and 1 Apr 2024 (+2,843 GWh). 1 April is the
+start of the storage year, when operators re-declare capacity and sites can enter or leave the
+dataset. On those days declared capacity also jumps (−9.2 TWh on 1 Apr 2024), which moves the
+stock total without any gas moving. Other big gaps come in pairs that cancel out, such as
+8 Jul 2025 (+3,748) and 9 Jul 2025 (−4,170): a reporting slip on one day fixed the next.
+The rest is rounding, estimated days (`status = 'E'`) not yet confirmed, and operators
+reporting flows and stock from different meters.
+
+These are the likely causes, not proven ones: the EU total can't show which site caused a gap.
+You could confirm them with country- or site-level AGSI+ data once the API key arrives.
+
+**Why storage is low this winter.** Net withdrawals from 1 Oct to 11 Dec:
+
+| gas year | net flow 1 Oct to 11 Dec (TWh) | full % on 1 Oct |
+|---|---|---|
+| 2021/22 | −151.8 | 74.9 |
+| 2022/23 | +0.8 | 89.1 |
+| 2023/24 | −57.0 | 95.9 |
+| 2024/25 | −161.3 | 94.3 |
+| 2025/26 | −132.0 | 82.6 |
+| 2026/27 | −156.8 | 72.0 |
+
+This winter's draw is heavy but similar to 2021/22 and 2024/25. The bigger difference is the
+starting point: 72% on 1 October, the lowest of the six years. Storage is low mainly because
+the summer refill fell short, not because this winter is burning unusually fast. That is the
+kind of point the weekly note will make.
+
+## 8. What's not in this PR yet
+
+The plan's M1 "done when" also needs **supply by source** (Norway, LNG, other pipelines,
+domestic production), **demand**, and a **heating-degree-day regression**. Those need two more
+sources:
+
+- ENTSOG transparency platform (pipeline and LNG send-out flows)
+- Open-Meteo (temperatures, for heating degree days)
+
+Neither needs an API key. They will come in the next M1 pull request, loaded with the same
+pattern as here (a reader function, then SQL files, then checks). They have to add up to the
+storage change built in this PR: supply − demand = net flow.
+
+## 9. Change-it-yourself exercises
+
+Do each on the branch, rerun `python scripts/build_m1.py`, and check with `scripts/show.py`.
+Predict the result before you run.
+
+**Exercise 1: change the range from 5 years to 3.**
+In `sql/02_storage_vs_history.sql`, find the line that picks which past years to use and
+change it so only the last 3 years count. Before you run: using the 11 December table in 5.2,
+which three years now set the range for 2026, and does 58.04% still fall below the minimum?
+Then check:
+`python scripts/show.py "SELECT * FROM eu_storage_vs_history WHERE date = '2026-12-11'"`.
+Change it back to 5 when done (or leave it, if you'd rather argue for 3 in a review comment).
+
+**Exercise 2: add a sixth check.**
+Injection and withdrawal should never be negative. Add one entry to `CHECKS` in
+`scripts/build_m1.py` that counts rows where either is below zero. Copy the shape of an
+existing entry: a short name in quotes, then the query. Rerun and confirm six `PASS` lines.
+Then break it on purpose: change `< 0` to `< 100`, rerun, and watch it fail. What does the
+`FAIL` line tell you?
+
+**Exercise 3: write your own query.**
+Write a new file `sql/04_winter_to_date.sql` that makes a table `eu_winter_to_date`: for each
+gas year, the total net flow in TWh from 1 October to today's calendar day (use 11 December).
+Hints: start from `eu_storage_balance`; a `WHERE` that keeps October, November, and December
+days up to the 11th; `GROUP BY gas_year`. Your numbers should match the table in section 7.
+Then answer in one sentence: is this winter drawing faster than usual?
+
+## 10. Quiz
+
+Concepts, not arithmetic. Answers are below; try first.
+
+**Q1.** Why does the balance query work out storage change two different ways?
+- A) To convert TWh into GWh
+- B) Because they are independent measures, so agreement tells us the data is consistent
+- C) Because AGSI+ only reports one of them on weekdays
+- D) To fill in missing days
+
+**Q2.** EU storage was 58% full on 11 Dec 2026. What makes that a tightness signal?
+- A) Any level under 60% is a shortage
+- B) It is lower than the day before
+- C) It is above the level on 1 April
+- D) It is below every 11 December in the previous five years
+
+**Q3.** What does `LAG(storage_twh) OVER (ORDER BY date)` give each row?
+- A) The stock on the previous day
+- B) The stock on the next day
+- C) The lowest stock in the table
+- D) The average stock so far
+
+**Q4.** Why does `02_storage_vs_history.sql` use `LEFT JOIN` instead of `JOIN`?
+- A) It is faster
+- B) It removes duplicate dates
+- C) It keeps days that have no past years to compare with, such as all of 2021
+- D) It sorts the result by date
+
+**Q5.** The biggest gaps between flows and stock change fall on 31 March and 1 April. Most likely why?
+- A) Gas demand is highest then
+- B) Clocks change for summer time
+- C) Withdrawals stop completely
+- D) The storage year starts, so capacity is re-declared and sites enter or leave the data
+
+**Q6.** Why is reading the CSV (`read_storage_csv`) kept separate from saving the table (`load_storage`)?
+- A) So the API can replace the CSV later without changing anything downstream
+- B) Python does not allow one function to read and save
+- C) It makes the CSV smaller
+- D) DuckDB needs two connections
+
+**Q7.** Based on section 7, why is storage low this winter?
+- A) Europe is withdrawing far faster than in any recent year
+- B) Storage started the winter lower than in any of the last six years
+- C) Storage capacity was cut in half
+- D) AGSI+ stopped reporting some countries
+
+<details>
+<summary>Answers</summary>
+
+1. **B.** Flows are metered, stock is measured separately. If both tell the same story, we trust the data. The gap is the check.
+2. **D.** A level only means something against the time of year. 58.04% is below the 5-year minimum of 61.55% for 11 December.
+3. **A.** `LAG` looks one row back in date order, which is the previous gas day.
+4. **C.** A plain `JOIN` drops rows with no match. 2021 has no earlier years in our data, so it would disappear.
+5. **D.** 1 April starts the storage year. Capacity jumps on those days, which moves the stock total with no gas moving.
+6. **A.** The rest of the pipeline only cares about the `eu_storage` table, not where its rows came from.
+7. **B.** The draw since 1 October (−156.8 TWh) is similar to 2021/22 and 2024/25. The start point (72%) is what's unusual.
+
+</details>
