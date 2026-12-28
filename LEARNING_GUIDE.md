@@ -362,6 +362,15 @@ Published figures: J. Fleck, *The Fall in Europe's Gas Demand since 2022* (worki
 - **Recent days are provisional**, and operators revise them.
 - **Weather** is not in yet. That is the next step.
 
+### The main weakness: "used" is calculated, not measured
+
+We work out **used = arrived + taken out of storage**. So if the arrival figure is 50 too
+high, "used" also comes out 50 too high, and nothing in our data would warn us.
+The only warning would come from outside, by comparing with published EU gas use.
+
+**Rule for the website:** label "used" as **calculated**, next to the number or chart, and
+never present it as measured.
+
 **Data source:** ENTSOG Transparency Platform, <https://transparency.entsog.eu>.
 
 ## 9. Change-it-yourself exercises
