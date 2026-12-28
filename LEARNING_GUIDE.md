@@ -12,7 +12,7 @@ The goal is that you can explain every file and every query back in your own wor
 5. [The three SQL queries, with real rows](#5-the-three-sql-queries-with-real-rows)
 6. [The build script and its checks](#6-the-build-script-and-its-checks)
 7. [What the data says, and the gap explained](#7-what-the-data-says-and-the-gap-explained)
-8. [What's not in this PR yet](#8-whats-not-in-this-pr-yet)
+8. [Supply and demand](#8-supply-and-demand-the-other-half-of-the-balance)
 9. [Change-it-yourself exercises](#9-change-it-yourself-exercises)
 10. [Quiz](#10-quiz)
 
@@ -305,18 +305,64 @@ starting point: 72% on 1 October, the lowest of the six years. Storage is low ma
 the summer refill fell short, not because this winter is burning unusually fast. That is the
 kind of point the weekly note will make.
 
-## 8. What's not in this PR yet
+## 8. Supply and demand (the other half of the balance)
 
-The plan's M1 "done when" also needs **supply by source** (Norway, LNG, other pipelines,
-domestic production), **demand**, and a **heating-degree-day regression**. Those need two more
-sources:
+**The idea:** supply − demand = storage change. Sections 4 to 7 covered storage.
+This part adds where gas came from and how much was used.
 
-- ENTSOG transparency platform (pipeline and LNG send-out flows)
-- Open-Meteo (temperatures, for heating degree days)
+**New files**
 
-Neither needs an API key. They will come in the next M1 pull request, loaded with the same
-pattern as here (a reader function, then SQL files, then checks). They have to add up to the
-storage change built in this PR: supply − demand = net flow.
+| File | What it is for | Main parts |
+|---|---|---|
+| `scripts/download_entsog.py` | Fetches daily gas flows from ENTSOG's API (a web address a program can ask for data). No key needed. | `pick_points` chooses the border points and LNG terminals. `quarter_rows` downloads 3 months. `main` saves one file per quarter and skips old ones it already has. |
+| `scripts/load_entsog.py` | Puts those files into the database as `entsog_flows`. | One function, `load_entsog`. |
+| `sql/04_supply_demand.sql` | Turns the raw flows into one row per day: `eu_gas_balance`. | A list of duplicate lines to ignore, then the sums. |
+| `sql/05_yearly_balance.sql` | Adds the days up into years: `eu_gas_yearly`. | One `GROUP BY year`. |
+
+**Real numbers (TWh; 1 TWh = 1,000 GWh)**
+
+| 2025 | TWh |
+|---|---|
+| LNG (gas shipped in as liquid) | 1,482 |
+| + pipeline imports minus exports | 1,613 |
+| + gas produced in the EU | 306 |
+| = supply | 3,402 |
+| − storage change (more came out than went in: −93) | +93 |
+| = implied demand (worked out) | 3,495 |
+| demand ENTSOG actually measured | 2,746 (79% of it) |
+
+**How good is it?**
+
+Implied demand compared with published EU gas use (billion cubic metres turned into
+TWh at about 10.6 TWh each, so treat the last column as approximate):
+
+| Year | Ours, TWh | Published, about | Difference |
+|---|---|---|---|
+| 2021 | 4,309 | 413 bcm = 4,360 | 1% low |
+| 2022 | 3,655 | 356 bcm = 3,760 | 3% low |
+| 2023 | 3,426 | 331 bcm = 3,490 | 2% low |
+| 2024 | 3,449 | 332 bcm = 3,500 | 1% low |
+| 2025 | 3,495 | 340 bcm = 3,590 | 3% low |
+
+Published figures: J. Fleck, *The Fall in Europe's Gas Demand since 2022* (working paper,
+2026), <https://jofleck.com/files/wps/EU_gas_demand_decline_Fleck_Nov2026.pdf>.
+
+**What is missing or estimated**
+
+- **Demand is worked out, not measured.** ENTSOG's own demand figures cover only about
+  70 to 80%: for example, Germany's local-network gas is not there. So supply minus
+  *measured* demand does not match storage at all.
+- **Because demand is worked out, it cannot test supply.** The independent tests are the
+  published figures above and the two storage sources.
+- **Storage, ENTSOG against AGSI+:** they move together closely (correlation 0.98), with a
+  typical daily difference of 190 GWh. Over a year they differ by up to about 70 TWh.
+- **Duplicates were removed by judgement.** Some gas is reported by two operators. The
+  lines ignored, and why, are listed at the top of `sql/04_supply_demand.sql`.
+- **LNG** here is gas leaving the terminals into the pipes, not ships arriving.
+- **Recent days are provisional**, and operators revise them.
+- **Weather** is not in yet. That is the next step.
+
+**Data source:** ENTSOG Transparency Platform, <https://transparency.entsog.eu>.
 
 ## 9. Change-it-yourself exercises
 

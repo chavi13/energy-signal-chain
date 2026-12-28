@@ -1,11 +1,12 @@
 """
-Rebuild everything for M1 (EU gas balance, storage side) in one go.
+Rebuild everything for M1 (the EU gas balance) in one go.
 
 Run from the project folder, with the venv active:
     python scripts/build_m1.py
 
 What happens, in order:
   1. Load the AGSI+ CSV into the table eu_storage    (load_storage.py)
+     and the ENTSOG files into entsog_flows          (load_entsog.py)
   2. Run every SQL file in sql/, in name order       (01_, 02_, 03_ ...)
   3. Run data checks and stop loudly if one fails
   4. Print a short summary you can sanity-check by eye
@@ -18,6 +19,7 @@ import sys
 
 import duckdb
 
+from load_entsog import load_entsog
 from load_storage import DB_PATH, REPO_ROOT, load_storage
 
 SQL_DIR = REPO_ROOT / "sql"
@@ -47,6 +49,22 @@ CHECKS = [
     (
         "stock never above capacity",
         "SELECT count(*) FROM eu_storage WHERE storage_twh > capacity_twh",
+    ),
+    (
+        "every storage day also has ENTSOG flows",
+        """SELECT count(*) FROM eu_storage
+           WHERE date NOT IN (SELECT date FROM eu_gas_balance)""",
+    ),
+    (
+        "no day with a whole source missing",
+        """SELECT count(*) FROM eu_gas_balance
+           WHERE lng_gwh <= 0 OR pipeline_gwh <= 0 OR production_gwh <= 0
+              OR measured_demand_gwh <= 0""",
+    ),
+    (
+        "ENTSOG and AGSI+ storage move together (correlation above 0.9)",
+        """SELECT CAST(corr(entsog_storage_change_gwh, storage_change_gwh) <= 0.9 AS INT)
+           FROM eu_gas_balance""",
     ),
 ]
 
@@ -98,6 +116,14 @@ def print_summary(con: duckdb.DuckDBPyConnection) -> None:
         """
     ).show()
 
+    print("EU gas balance by year, TWh (the latest year is not complete):")
+    con.sql("SELECT * EXCLUDE (entsog_storage_change_twh) FROM eu_gas_yearly").show(max_width=200)
+
+    print("Same storage change from two sources (TWh):")
+    con.sql(
+        "SELECT year, storage_change_twh AS agsi, entsog_storage_change_twh AS entsog FROM eu_gas_yearly"
+    ).show()
+
 
 def main() -> int:
     print(f"Building {DB_PATH.relative_to(REPO_ROOT)}")
@@ -105,6 +131,8 @@ def main() -> int:
         print("1. Load")
         n = load_storage(con, source="csv")
         print(f"  eu_storage: {n} rows")
+        n = load_entsog(con)
+        print(f"  entsog_flows: {n} rows")
 
         print("2. Transform")
         run_sql_files(con)

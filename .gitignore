@@ -4,3 +4,4 @@
 *.duckdb.wal
 __pycache__/
 .DS_Store
+data/raw/entsog/
