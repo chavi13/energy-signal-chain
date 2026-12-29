@@ -21,6 +21,7 @@ import duckdb
 
 from fit_weather import fit_weather
 from load_entsog import load_entsog
+from load_eurostat import load_eurostat
 from load_storage import DB_PATH, REPO_ROOT, load_storage
 from load_weather import load_weather
 
@@ -139,6 +140,14 @@ def print_summary(con: duckdb.DuckDBPyConnection) -> None:
            FROM weather_model"""
     ).show(max_width=200)
 
+    print("Our calculated 'used' against Eurostat, last 12 months (TWh):")
+    con.sql(
+        """SELECT month, round(ours_twh) AS ours, round(eurostat_twh) AS eurostat,
+                  round(gap_pct, 1) AS gap_pct, round(usual_gap_pct, 1) AS usual_gap_pct, warning
+           FROM (SELECT * FROM eu_used_check ORDER BY month DESC LIMIT 12)
+           ORDER BY month"""
+    ).show(max_width=200, max_rows=20)
+
 
 def main() -> int:
     print(f"Building {DB_PATH.relative_to(REPO_ROOT)}")
@@ -150,6 +159,8 @@ def main() -> int:
         print(f"  entsog_flows: {n} rows")
         n = load_weather(con)
         print(f"  temperatures: {n} rows")
+        n = load_eurostat(con)
+        print(f"  eurostat_used: {n} months")
 
         print("2. Transform")
         run_sql_files(con)

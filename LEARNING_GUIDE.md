@@ -378,6 +378,29 @@ Cold days mean more heating, so more gas. **HDD** (heating degree days) measures
 
 **Limits:** it uses the temperature that actually happened, not a forecast; city weights are rough estimates; "used" is itself calculated; it ignores wind, gas prices and holidays; 2026 is only one test year.
 
+## 8c. An outside check: Eurostat
+
+Our "used" is calculated, so a wrong arrival figure would slip through. **Eurostat** (the EU's
+statistics office) publishes monthly gas consumption from national statistics, about two
+months behind. That is a second opinion that does not depend on our pipeline data.
+
+**New files:** `scripts/download_eurostat.py` fetches the monthly figures; `scripts/load_eurostat.py`
+puts them in the database; `sql/07_eurostat_check.sql` compares each whole month.
+
+**What it shows:** we are usually about **3% lower** than Eurostat. Example, October 2026:
+ours 252 TWh, Eurostat 262 TWh, so 3.7% lower.
+
+**The warning rule:** because a 3% gap is normal for us, warning on "more than 3% apart" would
+fire in 42 of 70 months. So it fires when the gap is more than 3 points away from its usual
+level (the middle of the previous 12 months), or more than 6% from Eurostat in any case.
+That is 6 months of 70, including June, July and August 2026.
+
+**Not known yet:** why we are lower. Likely (not proven): some gas never passes the points we
+count, such as some local production and biogas. Also not explained: the three 2026 warnings.
+Eurostat revises recent months, so they may change.
+
+**For the website:** show the gap next to "used", and the warning when it fires.
+
 ## 9. Change-it-yourself exercises
 
 Do each in your project folder, rerun `python scripts/build_m1.py`, and check with `scripts/show.py`.
