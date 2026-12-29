@@ -8,7 +8,7 @@ The hub, built first, is the European gas balance and a forecast of winter stora
 
 - **M0 Foundations:** done (Python, DuckDB, repo).
 - **M1 EU gas balance:** storage (AGSI+) plus daily supply and demand (ENTSOG).
-  Demand is worked out as supply minus storage change. Still to come: how weather drives demand (Open-Meteo).
+  Demand is worked out as supply minus storage change. Weather (Open-Meteo, CC BY 4.0) explains demand. Still to come: a monthly check against Eurostat.
 
 ## Rebuild everything
 
@@ -18,6 +18,7 @@ From the project folder, with the virtual environment active:
 source .venv/bin/activate
 pip install -r requirements.txt
 python scripts/download_entsog.py
+python scripts/download_weather.py
 python scripts/build_m1.py
 ```
 
@@ -42,6 +43,10 @@ python scripts/show.py "SELECT * FROM eu_storage_monthly ORDER BY month DESC LIM
 | `scripts/load_entsog.py` | Loads them into the table `entsog_flows` |
 | `sql/04_supply_demand.sql` | Daily supply, storage change and demand |
 | `sql/05_yearly_balance.sql` | The same by year |
+| `scripts/download_weather.py` | Downloads daily temperatures from Open-Meteo into `data/raw/weather/` |
+| `scripts/load_weather.py` | Loads them into the table `temperatures` |
+| `sql/06_weather_demand.sql` | One European cold number (HDD) per gas day, next to gas used |
+| `scripts/fit_weather.py` | Fits the rule linking cold weather to gas use and tests it |
 | `scripts/build_m1.py` | Runs all of the above in order, then the checks |
 | `scripts/show.py` | Prints the result of any query |
 | `LEARNING_GUIDE.md` | Line-by-line walkthrough, exercises and quiz for M1 |

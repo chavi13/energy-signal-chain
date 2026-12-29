@@ -1,6 +1,6 @@
 # M1 learning guide: the EU gas balance, storage side
 
-This guide walks through everything in the M1 pull request. Read it next to the code.
+This guide walks through everything in M1. Read it next to the code.
 The goal is that you can explain every file and every query back in your own words.
 
 **Contents**
@@ -38,28 +38,21 @@ Data: AGSI+ (from Gas Infrastructure Europe), EU total, one row per gas day,
 
 ## 2. How to run and review it
 
-In the VS Code terminal, from `~/code/energy-signal-chain`:
+In the VS Code terminal, from `~/code/energy-signal-chain` (everything is on the `main` branch):
 
 ```bash
-git fetch origin
-git checkout claude/project-thread-2l6i1h
 source .venv/bin/activate
+python scripts/download_entsog.py
 python scripts/build_m1.py
 ```
 
-- `git fetch origin` downloads the new branch from GitHub without changing your files.
-- `git checkout <branch>` switches your folder to that branch, so you see the PR's files.
 - `source .venv/bin/activate` turns on the project's Python, with DuckDB installed.
-- `python scripts/build_m1.py` rebuilds the database from the CSV.
+- `python scripts/download_entsog.py` fetches the gas flow files (only the recent ones after the first time).
+- `python scripts/build_m1.py` rebuilds the database from the downloaded files.
 
-You should see 2171 rows loaded, three SQL files run, five checks marked `PASS`, then two
-small tables. If anything says `FAIL` or shows an error, copy the last ~10 lines to me.
-
-To go back to your main branch afterwards: `git checkout main`.
-
-**How a pro review works:** open the PR on GitHub, go to *Files changed*, and leave a comment
-on any line you don't follow (click the `+` next to the line). A question on a line is a
-normal review comment, not a sign you're behind.
+You should see the storage rows and gas flow rows loaded, five SQL files run, eight checks
+marked `PASS`, then a few small tables. If anything says `FAIL` or shows an error, copy the
+last ~10 lines to me.
 
 ## 3. File map
 
@@ -81,8 +74,8 @@ runs SQL files. Keeping the logic in SQL now means the same queries feed the sit
 **Why the files are numbered:** `03` reads the table that `01` makes, so `01` has to run
 first. `build_m1.py` runs them in name order, and the numbers set that order.
 
-`scripts/hello_duckdb.py` and `scripts/peek_storage.py` are your M0 practice files.
-They're untouched.
+`practice/hello_duckdb.py`, `practice/peek_storage.py` and `practice/explore_storage.py` are your
+early practice files. The build doesn't use them.
 
 ## 4. The loader, line by line
 
@@ -360,7 +353,7 @@ Published figures: J. Fleck, *The Fall in Europe's Gas Demand since 2022* (worki
   lines ignored, and why, are listed at the top of `sql/04_supply_demand.sql`.
 - **LNG** here is gas leaving the terminals into the pipes, not ships arriving.
 - **Recent days are provisional**, and operators revise them.
-- **Weather** is not in yet. That is the next step.
+- **Weather** is covered in the next section.
 
 ### The main weakness: "used" is calculated, not measured
 
@@ -373,9 +366,21 @@ never present it as measured.
 
 **Data source:** ENTSOG Transparency Platform, <https://transparency.entsog.eu>.
 
+## 8b. Weather and gas use
+
+Cold days mean more heating, so more gas. **HDD** (heating degree days) measures the cold: if a day averages 15°C or less, HDD = 18 − temperature, otherwise 0.
+
+**New files:** `scripts/download_weather.py` fetches temperatures for 11 cities; `scripts/load_weather.py` puts them in the database; `sql/06_weather_demand.sql` makes one European cold number per day; `scripts/fit_weather.py` finds the rule.
+
+**The rule** (GWh per day): used = 6,086 + 586 × HDD, minus 1,541 on Saturdays and Sundays. So one degree colder across Europe on a heating day adds about 586 GWh a day. Example: a weekday at HDD 15 gives about 14,900 GWh.
+
+**How good:** learned on 2023-2025 and tested on 2026, it explains 94% of the day-to-day swings, and a typical week is off by about 6%.
+
+**Limits:** it uses the temperature that actually happened, not a forecast; city weights are rough estimates; "used" is itself calculated; it ignores wind, gas prices and holidays; 2026 is only one test year.
+
 ## 9. Change-it-yourself exercises
 
-Do each on the branch, rerun `python scripts/build_m1.py`, and check with `scripts/show.py`.
+Do each in your project folder, rerun `python scripts/build_m1.py`, and check with `scripts/show.py`.
 Predict the result before you run.
 
 **Exercise 1: change the range from 5 years to 3.**

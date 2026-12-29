@@ -19,8 +19,10 @@ import sys
 
 import duckdb
 
+from fit_weather import fit_weather
 from load_entsog import load_entsog
 from load_storage import DB_PATH, REPO_ROOT, load_storage
+from load_weather import load_weather
 
 SQL_DIR = REPO_ROOT / "sql"
 
@@ -65,6 +67,10 @@ CHECKS = [
         "ENTSOG and AGSI+ storage move together (correlation above 0.9)",
         """SELECT CAST(corr(entsog_storage_change_gwh, storage_change_gwh) <= 0.9 AS INT)
            FROM eu_gas_balance""",
+    ),
+    (
+        "every gas day has a temperature",
+        "SELECT (SELECT count(*) FROM eu_gas_balance) - (SELECT count(*) FROM eu_gas_weather)",
     ),
 ]
 
@@ -124,6 +130,15 @@ def print_summary(con: duckdb.DuckDBPyConnection) -> None:
         "SELECT year, storage_change_twh AS agsi, entsog_storage_change_twh AS entsog FROM eu_gas_yearly"
     ).show()
 
+    print("Weather and gas use (learned on 2023-2025, tested on 2026):")
+    con.sql(
+        """SELECT round(per_degree_gwh) AS extra_gwh_per_colder_degree,
+                  round(base_gwh) AS warm_weekday_gwh, round(weekend_gwh) AS weekend_gwh,
+                  round(test_explained, 2) AS share_of_swings_explained,
+                  round(test_weekly_miss_pct, 1) AS typical_weekly_miss_pct
+           FROM weather_model"""
+    ).show(max_width=200)
+
 
 def main() -> int:
     print(f"Building {DB_PATH.relative_to(REPO_ROOT)}")
@@ -133,9 +148,13 @@ def main() -> int:
         print(f"  eu_storage: {n} rows")
         n = load_entsog(con)
         print(f"  entsog_flows: {n} rows")
+        n = load_weather(con)
+        print(f"  temperatures: {n} rows")
 
         print("2. Transform")
         run_sql_files(con)
+        fit_weather(con)
+        print("  fitted the weather rule")
 
         print("3. Check")
         if not run_checks(con):
