@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Europe's winter gas</title>
-<meta name="claude:search" content="A preview page estimating how full Europe's gas stores will be at the end of March. A one-sentence verdict, sliders for gas arriving and weather, two cases for the Russian gas ban, a chart of the range across past winters, and a log of past verdicts.">
+<meta name="claude:search" content="A preview page estimating how full Europe's gas stores will be at the end of March 2027. A one-sentence verdict, sliders for gas arriving and weather, two cases for the Russian gas ban, a chart of the range across past winters, and a log of past verdicts.">
 <style>
 /* Layout: one column. Verdict first, then the what-if, then the record and the small print. */
 :root{--bg:#f4f6f7;--card:#ffffff;--ink:#16222c;--muted:#56646f;--line:#d9e0e5;--accent:#2a78d6;--band:#d6e6f8;--warn:#b0322f;
@@ -40,7 +40,7 @@ select{font:inherit;width:100%;padding:6px;margin:4px 0 8px;background:var(--car
 <header>
   <div class="small">Europe's gas this winter · <span id="made"></span></div>
   <h1>Will Europe use up its normal gas before winter ends?</h1>
-  <p>Europe stores gas for winter. About <span class="line"></span>% of that storage is <b>emergency gas</b> that some countries lock away for a crisis (<a href="https://www.entsog.eu/sites/default/files/2026-10/SO0072-26_Winter%20Supply%20Outlook%202026-27.pdf" target="_blank" rel="noopener">ENTSOG Winter Supply Outlook 2026/27</a>). So below <span class="line"></span>% full, the normal gas is finished. We look at how full storage is on 31 March.</p>
+  <p>Europe stores gas for winter. About <span class="line"></span>% of that storage is <b>emergency gas</b> that some countries lock away for a crisis (<a href="https://www.entsog.eu/sites/default/files/2026-10/SO0072-26_Winter%20Supply%20Outlook%202026-27.pdf" target="_blank" rel="noopener">ENTSOG Winter Supply Outlook 2026/27</a>). So below <span class="line"></span>% full, the normal gas is finished. We look at how full storage is on 31 March 2027.</p>
 </header>
 
 <section>
@@ -65,10 +65,10 @@ select{font:inherit;width:100%;padding:6px;margin:4px 0 8px;background:var(--car
   <label for="norway" id="nolabel"></label>
   <input type="range" id="norway" min="-20" max="0" step="5" value="0">
   <div class="stats" aria-live="polite">
-    <div class="stat"><b id="middle"></b>full on 31 March in the middle replay<div class="small" id="range"></div></div>
+    <div class="stat"><b id="middle"></b>full on 31 March 2027 in the middle replay<div class="small" id="range"></div></div>
     <div class="stat low"><b id="low"></b><span id="lowtext"></span><div class="small" id="b30"></div></div>
   </div>
-  <svg id="chart" viewBox="0 0 660 300" role="img" aria-label="How full the gas stores are from December to March"></svg>
+  <svg id="chart" viewBox="0 0 660 300" role="img" aria-label="How full the gas stores are from December 2026 to March 2027"></svg>
   <p class="small">Blue line: the middle replay. Shaded area: from the worst to the best. Dashed line: the low line.</p>
 </section>
 
@@ -85,14 +85,14 @@ select{font:inherit;width:100%;padding:6px;margin:4px 0 8px;background:var(--car
 
 <section>
   <h2>Would it have been right before?</h2>
-  <p>We stood on 11 December in five past winters, hid what came after, and ran the same method. How full the stores were on 31 March:</p>
+  <p>We stood on 11 December of five past winters (2021 to 2025), hid what came after, and ran the same method. How full the stores were when each of those winters reached the end of March:</p>
   <div class="scroll"><table><thead><tr><th>Winter</th><th>We would have said</th><th>Range</th><th>Really happened</th></tr></thead><tbody id="tests"></tbody></table></div>
   <p class="small" style="margin-top:8px"><span id="testsum"></span> Letting the other pipelines vary made this test slightly worse: the middle answer missed by 5.0 points on average, against 4.7 before. The weather rule learned partly from these winters, so this test is kinder than real life. It does not test the Russian gas ban.</p>
 </section>
 
 <section>
   <h2>Track record</h2>
-  <p>Each verdict is saved as it was made, so it can be checked against what really happens. None can be scored before 31 March.</p>
+  <p>Each verdict is saved as it was made, so it can be checked against what really happens. None can be scored before 31 March 2027.</p>
   <div class="scroll"><table><thead><tr><th>Made on</th><th>Verdict</th><th>Middle</th><th>Result</th></tr></thead><tbody id="record"></tbody></table></div>
 </section>
 
@@ -120,7 +120,7 @@ for (const [i, key] of [[1, "replaced"], [2, "lost"]]) {
   const t = D.today[key];
   $("w" + i).textContent = t.word;
   $("d" + i).textContent = `${t.low} of ${t.runs} replays (${Math.round(100 * t.low / t.runs)}%) end below ${D.low_line}% full.`;
-  $("m" + i).textContent = `On 31 March the middle replay is ${t.middle}% full. Worst ${t.worst}%, best ${t.best}%.`;
+  $("m" + i).textContent = `On 31 March 2027 the middle replay is ${t.middle}% full. Worst ${t.worst}%, best ${t.best}%.`;
 }
 const inside = D.tests.filter(t => t.worst <= t.actual && t.actual <= t.best).length;
 $("testsum").textContent = `The real result was inside our range in ${inside} of ${D.tests.length} winters.`;
@@ -130,7 +130,7 @@ function row(body, cells) {
   for (const v of cells) { const td = document.createElement("td"); td.textContent = v; tr.appendChild(td); }
   body.appendChild(tr);
 }
-for (const r of D.record) row($("record"), [nice(r.made_on), r.method + ": " + r.verdict, r.middle_pct + "%", "Not known yet"]);
+for (const r of D.record) row($("record"), [nice(r.made_on), r.method + ": " + r.verdict.replace("31 March", "31 March 2027"), r.middle_pct + "%", "Not known yet"]);
 for (const t of D.tests) row($("tests"), [t.winter, t.middle + "%", t.worst + " to " + t.best + "%", t.actual + "%"]);
 $("why").textContent = D.why || "This part is yours to write. It is empty until you do.";
 if (D.check.length) {
@@ -148,13 +148,13 @@ function chart(path) {
   for (let v = 0; v <= 60; v += 20)
     s += `<line x1="52" x2="645" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="46" y="${y(v)+4}" text-anchor="end" font-size="12" fill="var(--muted)">${v}%</text>`;
   D.dates.forEach((d, i) => { if (d.endsWith("-01"))
-    s += `<text x="${x(i)}" y="290" text-anchor="middle" font-size="12" fill="var(--muted)">${new Date(d+"T00:00:00").toLocaleDateString("en-GB",{month:"short"})}</text>`; });
+    s += `<text x="${x(i)}" y="290" text-anchor="middle" font-size="12" fill="var(--muted)">${new Date(d+"T00:00:00").toLocaleDateString("en-GB",{month:"short",year:"numeric"})}</text>`; });
   s += `<polygon points="${line(2).join(" ")} ${line(0).reverse().join(" ")}" fill="var(--band)"/>`;
   s += `<line x1="52" x2="645" y1="${y(D.low_line)}" y2="${y(D.low_line)}" stroke="var(--warn)" stroke-dasharray="6 4"/>`;
   s += `<polyline points="${line(1).join(" ")}" fill="none" stroke="var(--accent)" stroke-width="2.5"/>`;
   $("chart").innerHTML = s;
 }
-function words(v, what) { return v === 0 ? `${what}: no change` : `${what}: ${Math.abs(v)}% ${v < 0 ? "less" : "more"}, every day from now to 31 March`; }
+function words(v, what) { return v === 0 ? `${what}: no change` : `${what}: ${Math.abs(v)}% ${v < 0 ? "less" : "more"}, every day from now to 31 March 2027`; }
 function weather(v) { return v === 0 ? "Weather: like the 30 past winters" : `Weather: ${Math.abs(v)}°C ${v > 0 ? "colder" : "milder"} than the past winters, every day after the forecast`; }
 const ids = ["case", "colder", "lng", "norway"];
 function show() {
