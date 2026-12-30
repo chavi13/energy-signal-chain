@@ -23,6 +23,7 @@ python scripts/download_weather.py
 python scripts/download_eurostat.py
 python scripts/build_m1.py
 python scripts/download_weather_history.py
+python scripts/download_weather_forecast.py
 python scripts/simulate_winter.py
 ```
 
@@ -56,7 +57,8 @@ python scripts/show.py "SELECT * FROM eu_storage_monthly ORDER BY month DESC LIM
 | `sql/07_eurostat_check.sql` | Compares our monthly "used" with Eurostat and flags unusual gaps |
 | `scripts/build_m1.py` | Runs all of the above in order, then the checks |
 | `scripts/download_weather_history.py` | Downloads 30 past winters of temperatures |
-| `scripts/simulate_winter.py` | M2 stage 1: storage on 31 March under each past winter's weather |
+| `scripts/download_weather_forecast.py` | Downloads the last few days and the 10-day forecast |
+| `scripts/simulate_winter.py` | M2 stage 1: storage on 31 March (real weather, then forecast, then past winters) |
 | `scripts/show.py` | Prints the result of any query |
 | `LEARNING_GUIDE.md` | Line-by-line walkthrough, exercises and quiz for M1 |
 
