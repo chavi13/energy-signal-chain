@@ -141,6 +141,7 @@ label{display:block;font-size:14px;margin-top:8px}
 <summary>How we worked this out</summary>
 
 <h3>The storage estimate</h3>
+<p id="weatherdates"></p>
 <p>We replay the rest of the winter 120 times: the weather of 30 past winters, each paired with how gas arrived in 4 past winters. Then we count how often storage ends below <span class="line"></span>%. Real storage readings stop at <span id="upto"></span>, so the level after that is calculated.</p>
 <svg id="chart" viewBox="0 0 660 300" role="img" aria-label="How full the gas stores are from December 2026 to March 2027"></svg>
 <p class="small">Your choice from "Try it yourself". Blue line: the middle replay. Shaded area: worst to best. Dashed line: emergency gas.</p>
@@ -184,6 +185,7 @@ const $ = id => document.getElementById(id);
 const nice = s => new Date(s + "T00:00:00").toLocaleDateString("en-GB", {day:"numeric", month:"short", year:"numeric"});
 $("made").textContent = "made " + nice(D.made_on);
 $("upto").textContent = nice(D.storage_data_to);
+$("weatherdates").textContent = `Weather used: real temperatures up to ${nice(D.weather.real_to)}, and a forecast made on ${nice(D.weather.forecast_made)}.` + (D.weather.old ? " The weather service gave nothing newer, so this is older weather." : "");
 document.querySelectorAll(".last").forEach(e => e.textContent = nice(D.storage_data_to));
 const month = m => new Date(m + "-01T00:00:00").toLocaleDateString("en-GB", {month: "short", year: "numeric"});
 const latest = D.eurostat[D.eurostat.length - 1];
