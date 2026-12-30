@@ -132,8 +132,9 @@ class Winter:
         history = past_winters()
         self.weather_winters = list(weather_winters or sorted(history))
         self.arrival_winters = list(arrival_winters)
-        base, per_degree, weekend = con.sql(
-            """SELECT base_gwh::DOUBLE, per_degree_gwh::DOUBLE, weekend_gwh::DOUBLE
+        base, per_degree, weekend, cold_extra, cold_above = con.sql(
+            """SELECT base_gwh::DOUBLE, per_degree_gwh::DOUBLE, weekend_gwh::DOUBLE,
+                      cold_extra_gwh::DOUBLE, cold_above_hdd::DOUBLE
                FROM weather_model"""
         ).fetchall()[0]
 
@@ -142,7 +143,8 @@ class Winter:
         hdd = np.array([[known[d][0] if d in known else history[w][month_day(d)] for d in self.days]
                         for w in self.weather_winters])
         weekends = np.array([d.weekday() >= 5 for d in self.days])
-        self.used = base + per_degree * hdd + weekend * weekends
+        self.used = (base + per_degree * hdd + weekend * weekends
+                     + cold_extra * np.maximum(hdd - cold_above, 0))   # very cold days
 
         # Gas arriving: swings from past winters, replaced by real figures where we have them.
         self.lng, self.norway = arrival_swings(flows, self.start, self.days, self.arrival_winters)

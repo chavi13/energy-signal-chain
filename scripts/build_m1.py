@@ -134,6 +134,7 @@ def print_summary(con: duckdb.DuckDBPyConnection) -> None:
     print("Weather and gas use (learned on 2023-2025, tested on 2026):")
     con.sql(
         """SELECT round(per_degree_gwh) AS extra_gwh_per_colder_degree,
+                  round(cold_extra_gwh) AS more_per_degree_below_3c,
                   round(base_gwh) AS warm_weekday_gwh, round(weekend_gwh) AS weekend_gwh,
                   round(test_explained, 2) AS share_of_swings_explained,
                   round(test_weekly_miss_pct, 1) AS typical_weekly_miss_pct
