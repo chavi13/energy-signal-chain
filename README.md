@@ -25,6 +25,7 @@ python scripts/build_m1.py
 python scripts/download_weather_history.py
 python scripts/download_weather_forecast.py
 python scripts/simulate_winter.py
+python scripts/build_preview.py
 ```
 
 This reads the newest `data/raw/StorageData_GIE_*.csv`, rebuilds `data/energy.duckdb`
@@ -59,6 +60,8 @@ python scripts/show.py "SELECT * FROM eu_storage_monthly ORDER BY month DESC LIM
 | `scripts/download_weather_history.py` | Downloads 30 past winters of temperatures |
 | `scripts/download_weather_forecast.py` | Downloads the last few days and the 10-day forecast |
 | `scripts/simulate_winter.py` | M2 stage 1: storage on 31 March (real weather, then forecast, then past winters) |
+| `scripts/build_preview.py` | Builds `web/preview.html`: verdict, what-if slider and track record |
+| `record/verdicts.csv` | Each verdict as it was made, to be scored later |
 | `scripts/show.py` | Prints the result of any query |
 | `LEARNING_GUIDE.md` | Line-by-line walkthrough, exercises and quiz for M1 |
 
