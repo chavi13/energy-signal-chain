@@ -65,6 +65,13 @@ label{display:block;font-size:14px;margin-top:8px}
 <header>
   <div class="small">Europe's gas this winter · <span id="made"></span></div>
   <h1 id="headline"></h1>
+  <div class="scroll" style="margin-bottom:14px"><table id="summary"><thead><tr><th>Step</th><th>Where things stand now</th></tr></thead><tbody>
+    <tr><td>Gas left</td><td>Low: about <span id="summaryleft"></span>% full by 31 March</td></tr>
+    <tr><td>Ships</td><td>Europe and Asia pay about the same</td></tr>
+    <tr><td>Gas price</td><td>Probably cheaper next summer, but it could jump</td></tr>
+    <tr><td>Oil</td><td>Heavy fuel oil is cheaper than gas, heating oil isn't</td></tr>
+    <tr><td>Refineries</td><td>Earning well, so they hardly feel the gas bill</td></tr>
+  </tbody></table></div>
   <p>Why care? Gas will probably be cheaper next summer than now. But with so little in storage, a cold spell or a supply problem could push the price up fast. And when gas is dear, some factories burn oil instead.</p>
   <p class="small">An early estimate, not a forecast.</p>
 </header>
@@ -314,6 +321,7 @@ function storage(yours) {
     ...(yours === null ? [] : [bar("2027, your choice", yours, 70, "warm", D.low_line, `${Math.round(yours)}%`)]));
 }
 $("likely").textContent = Math.round(D.today.replaced.middle);
+$("summaryleft").textContent = Math.round(D.today.replaced.middle);
 $("worse").textContent = Math.round(D.today.lost.middle);
 $("ours").textContent = `about ${Math.round(D.today.replaced.middle)}%, or ${Math.round(D.today.lost.middle)}% if nothing is replaced`;
 for (const [key, name] of [["replaced", "Main case (other countries fill the gap)"], ["lost", "Worse case (nobody fills the gap)"]]) {
