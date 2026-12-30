@@ -116,13 +116,15 @@ def save_verdict(entry: dict) -> list:
 
 def compare_with_real(con, winter: Winter, paths: np.ndarray) -> list:
     """Freeze what we calculated the first time, then set real readings beside it."""
-    saved = read_csv(CALCULATED)
+    # "method" says how a row was worked out; the first rows came from temperatures.
+    saved = [{**r, "method": r.get("method") or "temperature rule"} for r in read_csv(CALCULATED)]
     done = {r["date"] for r in saved}
     middle = np.median(paths, axis=0)
     # Days are added once their gas flows have had time to settle, and never changed.
     settled = dt.date.today() - dt.timedelta(days=SETTLE_DAYS)
     new = [{"date": d.isoformat(), "calculated_pct": round(float(middle[i + 1]), 2),
-            "made_on": dt.date.today().isoformat()}
+            "made_on": dt.date.today().isoformat(),
+            "method": "ENTSOG storage flows" if i < len(winter.measured) else "temperature rule"}
            for i, d in enumerate(winter.days)
            if winter.real[i] and d <= settled and d.isoformat() not in done]
     if new:
@@ -132,12 +134,20 @@ def compare_with_real(con, winter: Winter, paths: np.ndarray) -> list:
             for r in read_csv(CALCULATED) if r["date"] in real]
 
 
-def day_by_day(con) -> list:
-    """The last 60 days with a storage reading: what arrived, and what was used (TWh)."""
+def day_by_day(con, until: dt.date) -> list:
+    """The last 60 days up to `until`: what arrived, and what was used (TWh)."""
     rows = con.sql(
         """SELECT date, lng_gwh, norway_gwh, other_pipeline_gwh, production_gwh,
                   storage_change_gwh, implied_demand_gwh
-           FROM eu_gas_balance ORDER BY date DESC LIMIT 60""").fetchall()
+           FROM eu_gas_balance
+           UNION ALL
+           -- Days after the last reading: ENTSOG's own storage flows.
+           SELECT date, lng_gwh, norway_gwh, other_pipeline_gwh, production_gwh,
+                  entsog_storage_change_gwh,
+                  lng_gwh + norway_gwh + other_pipeline_gwh + production_gwh - entsog_storage_change_gwh
+           FROM eu_gas_arrivals
+           WHERE date > (SELECT max(date) FROM eu_gas_balance) AND date <= ?
+           ORDER BY date DESC LIMIT 60""", params=[until]).fetchall()
     names = ("lng", "norway", "pipes", "own", "change", "used")
     return [{"date": r[0].isoformat(), **{n: round(float(v) / 1000, 2) for n, v in zip(names, r[1:])}}
             for r in reversed(rows)]
@@ -184,7 +194,9 @@ def main() -> None:
             for colder in COLDER_STEPS for case in CASES}
         flows_to = flows_date(winter)
         check = compare_with_real(con, winter, winter.run())
-        daily = day_by_day(con)
+        measured_to = winter.days[len(winter.measured) - 1] if len(winter.measured) else winter.start
+        level_now = round(float(winter.run()[0, len(winter.measured)]), 1)
+        daily = day_by_day(con, measured_to)
         eurostat = against_eurostat(con)
         tests = backtest(con)
         # What was really left on each past 31 March.
@@ -220,6 +232,8 @@ def main() -> None:
         "capacity": round(winter.capacity, 1),
         "weather": weather_dates(),
         "flows_to": flows_to,
+        "measured_to": measured_to.isoformat(),
+        "level_now": level_now,
         "notes": json.loads(NOTES.read_text()),
         "published": published,
         # Older methods stay in the file, but the page shows only the current one.

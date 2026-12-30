@@ -51,6 +51,8 @@ def facts(data: dict) -> dict:
         "low_line": str(data["low_line"]),
         "storage_reading_date": day(data["storage_data_to"]),
         "flows_to": day(data["flows_to"]),
+        "storage_now": f"{data['level_now']:.0f}",
+        "storage_now_date": day(data["measured_to"]),
         "gas_month": data["oil"]["month"],
         "gas_eur": str(data["oil"]["gas"]),
         "fuel_oil_line_eur": str(data["oil"]["fuel_oil"]),
