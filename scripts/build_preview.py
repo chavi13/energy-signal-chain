@@ -18,10 +18,12 @@ import json
 
 import duckdb
 import numpy as np
+import pandas as pd
 
 from backtest import backtest
+from download_weather_forecast import FORECAST_FILE
 from load_storage import DB_PATH, REPO_ROOT
-from simulate_winter import Winter
+from simulate_winter import Winter, known_weather
 from story import oil_switch, winters
 
 LOW_LINE = 11                        # about the share of storage held back for emergencies (ENTSOG)
@@ -142,6 +144,18 @@ def against_eurostat(con) -> list:
              "warning": bool(w)} for m, o, e, g, u, w in reversed(rows)]
 
 
+def weather_dates() -> dict:
+    """How new the weather behind this build is, so old weather never looks new."""
+    known = known_weather()
+    real_to = max(d for d, (_, kind) in known.items() if kind == "real")
+    forecast = pd.read_csv(FORECAST_FILE)
+    made = dt.date.fromisoformat(forecast.loc[forecast["kind"] == "forecast", "date"].min())
+    today = dt.date.today()
+    # Real temperatures normally run a day or two behind.
+    old = made < today or real_to < today - dt.timedelta(days=3)
+    return {"real_to": real_to.isoformat(), "forecast_made": made.isoformat(), "old": old}
+
+
 def main() -> None:
     with duckdb.connect(str(DB_PATH), read_only=True) as con:
         winter = Winter(con)
@@ -185,6 +199,7 @@ def main() -> None:
                  for r in read_csv(PUBLISHED) if r["date"] in calculated_on]
     data = {
         "capacity": round(winter.capacity, 1),
+        "weather": weather_dates(),
         "published": published,
         # Older methods stay in the file, but the page shows only the current one.
         "low_line": LOW_LINE,
@@ -208,6 +223,9 @@ def main() -> None:
     # "<" is escaped so that no text can break out of the page's script.
     blob = json.dumps(data, separators=(",", ":")).replace("<", "\\u003c")
     PAGE.write_text(TEMPLATE.read_text().replace("__DATA__", blob))
+    w = data["weather"]
+    print(f"Weather: real temperatures to {w['real_to']}, forecast made {w['forecast_made']}"
+          + (". OLD: the weather service gave nothing newer." if w["old"] else "."))
     print(sentence)
     for key in ("0,0,0,replaced", "0,0,0,lost", "-10,0,0,replaced", "0,-10,0,replaced",
                 "0,0,1,replaced", "0,0,-1,replaced"):

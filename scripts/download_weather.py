@@ -9,6 +9,7 @@ Data: Open-Meteo.com (CC BY 4.0).
 """
 
 import datetime as dt
+import shutil
 
 import pandas as pd
 import requests
@@ -16,6 +17,33 @@ import requests
 from load_storage import RAW_DIR
 
 WEATHER_FILE = RAW_DIR / "weather" / "temperatures.csv"
+# A copy kept in the project, for when the weather service refuses and there is
+# nothing newer on this computer.
+SAVED_DIR = RAW_DIR / "weather" / "saved"
+
+
+def fetch(url: str, params: dict) -> list:
+    """Ask Open-Meteo. Raises RuntimeError if it refuses or cannot be reached."""
+    try:
+        reply = requests.get(url, params=params, timeout=180)
+        if reply.status_code != 200:
+            raise RuntimeError(f"Open-Meteo said: {reply.text[:200]}")
+        return reply.json()
+    except (requests.RequestException, ValueError) as error:
+        raise RuntimeError(f"Open-Meteo could not be read ({type(error).__name__})") from error
+
+
+def use_saved(target, why) -> None:
+    """Keep the last weather we saved, and say how old it is. Stop if there is none."""
+    saved = SAVED_DIR / target.name
+    if not target.exists():
+        if not saved.exists():
+            raise SystemExit(f"{why} There is no saved weather to use instead.")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(saved, target)
+    old = pd.read_csv(target).dropna(subset=["temp_c"])
+    print(f"WEATHER NOT UPDATED. {why}\n"
+          f"Using the saved {target.name}, with temperatures up to {old['date'].max()}.")
 
 # country: (latitude, longitude, weight)
 # Weight = rough yearly gas use in billion cubic metres. These are my own
@@ -37,22 +65,22 @@ CITIES = {
 
 
 def main() -> None:
-    reply = requests.get(
-        "https://archive-api.open-meteo.com/v1/archive",
-        params={
-            "latitude": ",".join(str(c[0]) for c in CITIES.values()),
-            "longitude": ",".join(str(c[1]) for c in CITIES.values()),
-            "start_date": "2021-01-01",
-            "end_date": dt.date.today() - dt.timedelta(days=2),
-            "daily": "temperature_2m_mean",
-            "timezone": "Europe/Berlin",
-        },
-        timeout=180,
-    )
-    if reply.status_code != 200:
-        raise SystemExit(f"Open-Meteo said: {reply.text[:200]}")
+    try:
+        places = fetch(
+            "https://archive-api.open-meteo.com/v1/archive",
+            {
+                "latitude": ",".join(str(c[0]) for c in CITIES.values()),
+                "longitude": ",".join(str(c[1]) for c in CITIES.values()),
+                "start_date": "2021-01-01",
+                "end_date": dt.date.today() - dt.timedelta(days=2),
+                "daily": "temperature_2m_mean",
+                "timezone": "Europe/Berlin",
+            })
+    except RuntimeError as why:
+        use_saved(WEATHER_FILE, why)
+        return
     rows = []
-    for (country, city), place in zip(CITIES.items(), reply.json()):
+    for (country, city), place in zip(CITIES.items(), places):
         daily = place["daily"]
         for date, temp in zip(daily["time"], daily["temperature_2m_mean"]):
             rows.append((date, country, temp, city[2]))

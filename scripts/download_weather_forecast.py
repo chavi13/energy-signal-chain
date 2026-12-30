@@ -13,9 +13,7 @@ Data: Open-Meteo.com (CC BY 4.0).
 import datetime as dt
 
 import pandas as pd
-import requests
-
-from download_weather import CITIES
+from download_weather import CITIES, fetch, use_saved
 from load_storage import RAW_DIR
 
 FORECAST_FILE = RAW_DIR / "weather" / "forecast.csv"
@@ -24,23 +22,23 @@ DAYS_AHEAD = 11  # today and the 10 days after it
 
 
 def main() -> None:
-    reply = requests.get(
-        "https://api.open-meteo.com/v1/forecast",
-        params={
-            "latitude": ",".join(str(c[0]) for c in CITIES.values()),
-            "longitude": ",".join(str(c[1]) for c in CITIES.values()),
-            "past_days": DAYS_BACK,
-            "forecast_days": DAYS_AHEAD,
-            "daily": "temperature_2m_mean",
-            "timezone": "Europe/Berlin",
-        },
-        timeout=180,
-    )
-    if reply.status_code != 200:
-        raise SystemExit(f"Open-Meteo said: {reply.text[:200]}")
+    try:
+        places = fetch(
+            "https://api.open-meteo.com/v1/forecast",
+            {
+                "latitude": ",".join(str(c[0]) for c in CITIES.values()),
+                "longitude": ",".join(str(c[1]) for c in CITIES.values()),
+                "past_days": DAYS_BACK,
+                "forecast_days": DAYS_AHEAD,
+                "daily": "temperature_2m_mean",
+                "timezone": "Europe/Berlin",
+            })
+    except RuntimeError as why:
+        use_saved(FORECAST_FILE, why)
+        return
     today = dt.date.today().isoformat()
     rows = []
-    for (country, city), place in zip(CITIES.items(), reply.json()):
+    for (country, city), place in zip(CITIES.items(), places):
         daily = place["daily"]
         for date, temp in zip(daily["time"], daily["temperature_2m_mean"]):
             kind = "recent" if date < today else "forecast"
