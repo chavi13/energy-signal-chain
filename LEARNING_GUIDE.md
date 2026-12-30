@@ -317,7 +317,8 @@ This part adds where gas came from and how much was used.
 | 2025 | TWh |
 |---|---|
 | LNG (gas shipped in as liquid) | 1,482 |
-| + pipeline imports minus exports | 1,613 |
+| + Norway pipelines | 962 |
+| + other pipelines, imports minus exports | 651 |
 | + gas produced in the EU | 306 |
 | = supply | 3,402 |
 | − storage change (more came out than went in: −93) | +93 |
@@ -400,6 +401,56 @@ count, such as some local production and biogas. Also not explained: the three 2
 Eurostat revises recent months, so they may change.
 
 **For the website:** show the gap next to "used", and the warning when it fires.
+
+## 8d. Norway on its own line
+
+Norway is the EU's biggest pipeline supplier, and a fault at one of its gas plants can remove a
+lot of supply at once. So the winter engine needs it separately.
+
+**What changed:** `sql/04_supply_demand.sql` has a short list, `entsog_norway`, of the points where
+Norwegian pipes land (France, Belgium, the Netherlands, Germany, Denmark).
+
+- `point IN (SELECT point FROM entsog_norway)` means "keep rows whose point is on the list". That sum is Norway.
+- `point NOT IN (...)` means "everything else". That sum is other pipelines.
+- The two add up to the old single pipeline number, so supply and demand did not change.
+
+**Check:** our 2025 total is 962 TWh, about 90 billion cubic metres. The European Commission says
+86 ([EU-Norway page](https://energy.ec.europa.eu/topics/international-cooperation/key-partner-countries-and-regions/norway_en)).
+**Known blur:** the Danish entry also carries some Danish gas, so our Norway line is slightly high.
+
+## 8e. M2 stage 1: weather luck
+
+**Question:** if the rest of this winter had the weather of a past winter, where would storage
+be on 31 March? We ask it once for each of 30 winters.
+
+**The four stages:** 1 weather luck (this one). 2 add LNG and Norway luck, which gives odds.
+3 test on past winters and keep a public scorecard. 4 what-if sliders.
+
+**How one run works**, in `scripts/simulate_winter.py`:
+
+| Code | In plain words |
+|---|---|
+| `start, storage_now, capacity = ...` | Begin at the newest day in the data: its date, the gas in store, and the tank size. |
+| `supply = avg(supply_gwh)` over 60 days | Assume gas keeps arriving as it has lately. |
+| `for winter in winters:` | Repeat everything below once per past winter. |
+| `while day < end:` | Walk forward one day at a time to 31 March. |
+| `used = base + per_degree * weather[...]` | The M1 weather rule: colder day, more gas. |
+| `if day.weekday() >= 5:` | Weekends use less. |
+| `storage += (supply - used) / 1000` | The balance: what arrives minus what is used changes the store. |
+| `min(max(storage, 0), capacity)` | Storage cannot go below empty or above full. |
+
+**Result (from 11 Dec 2026):** harshest winter 0%, middle 14%, kindest 27%.
+
+**Do not quote these as a forecast yet:**
+
+- Supply is frozen. In a real cold snap prices jump, more LNG comes and factories use less. So 0% is not realistic.
+- Older winters are colder than today's, which pulls the results down.
+- Run the same way from 11 Dec in the last four winters, with the weather known, it ended 2 to 10 points
+  **higher** than what really happened. So it also has an error in the other direction. Stage 3 deals with this.
+
+**Try it (predict first).** Under the line `supply = con.sql(...)...` add `supply = supply * 0.95`
+(5% less gas arriving). Guess how many points the middle winter falls, then run
+`python scripts/simulate_winter.py`. Answer: about 5 points (14% to 9%). Delete the line afterwards.
 
 ## 9. Change-it-yourself exercises
 

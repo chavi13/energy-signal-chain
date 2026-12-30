@@ -8,7 +8,8 @@ The hub, built first, is the European gas balance and a forecast of winter stora
 
 - **M0 Foundations:** done (Python, DuckDB, repo).
 - **M1 EU gas balance:** storage (AGSI+) plus daily supply and demand (ENTSOG).
-  Demand is worked out as supply minus storage change. Weather (Open-Meteo, CC BY 4.0) explains demand. Each month is checked against Eurostat.
+  Norway is its own supply line. Demand is worked out as supply minus storage change. Weather (Open-Meteo, CC BY 4.0) explains demand. Each month is checked against Eurostat.
+- **M2 Winter risk engine:** stage 1 of 4 done (weather luck: the winters of 1996/97 to 2025/26 replayed).
 
 ## Rebuild everything
 
@@ -21,6 +22,8 @@ python scripts/download_entsog.py
 python scripts/download_weather.py
 python scripts/download_eurostat.py
 python scripts/build_m1.py
+python scripts/download_weather_history.py
+python scripts/simulate_winter.py
 ```
 
 This reads the newest `data/raw/StorageData_GIE_*.csv`, rebuilds `data/energy.duckdb`
@@ -52,6 +55,8 @@ python scripts/show.py "SELECT * FROM eu_storage_monthly ORDER BY month DESC LIM
 | `scripts/load_eurostat.py` | Loads it into the table `eurostat_used` |
 | `sql/07_eurostat_check.sql` | Compares our monthly "used" with Eurostat and flags unusual gaps |
 | `scripts/build_m1.py` | Runs all of the above in order, then the checks |
+| `scripts/download_weather_history.py` | Downloads 30 past winters of temperatures |
+| `scripts/simulate_winter.py` | M2 stage 1: storage on 31 March under each past winter's weather |
 | `scripts/show.py` | Prints the result of any query |
 | `LEARNING_GUIDE.md` | Line-by-line walkthrough, exercises and quiz for M1 |
 
