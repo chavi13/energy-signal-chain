@@ -39,24 +39,24 @@ select{font:inherit;width:100%;padding:6px;margin:4px 0 8px;background:var(--car
 <main>
 <header>
   <div class="small">Europe's gas this winter · <span id="made"></span></div>
-  <h1 id="verdict"></h1>
-  <p class="small">This is an early estimate, not a forecast. "Chance" words are the <a href="https://ipcc.ch/report/ar6/wg1/downloads/report/IPCC_AR6_WGI_SPM.pdf" target="_blank" rel="noopener">UN climate panel's (IPCC)</a>: very unlikely is up to 10%, unlikely up to 33%, about as likely as not 33 to 66%. We apply them to the share of our 120 replays, which is not a true measured chance. Gas storage readings stop at <b id="upto"></b>, so the level after that is calculated.</p>
-  <p class="small"><b>Why <span class="line"></span>%?</b> Some countries hold back emergency gas, about <span class="line"></span>% of Europe's storage (<a href="https://www.entsog.eu/sites/default/files/2026-10/SO0072-26_Winter%20Supply%20Outlook%202026-27.pdf" target="_blank" rel="noopener">ENTSOG Winter Supply Outlook 2026/27</a>). Below that, the gas that can normally be sold is roughly used up.</p>
+  <h1>Will Europe use up its normal gas before winter ends?</h1>
+  <p>Europe stores gas for winter. About <span class="line"></span>% of that storage is <b>emergency gas</b> that some countries lock away for a crisis (<a href="https://www.entsog.eu/sites/default/files/2026-10/SO0072-26_Winter%20Supply%20Outlook%202026-27.pdf" target="_blank" rel="noopener">ENTSOG Winter Supply Outlook 2026/27</a>). So below <span class="line"></span>% full, the normal gas is finished. We look at how full storage is on 31 March.</p>
 </header>
 
 <section>
-  <h2>The Russian gas ban: two cases</h2>
-  <p>From 1 January 2027 the EU stops buying the Russian gas that still comes by ship. That is about 15% of the gas Europe gets by ship (<a href="https://acer.europa.eu/sites/default/files/documents/Publications/ACER-Report-Russian-gas-imports-2026.pdf" target="_blank" rel="noopener">ACER, the EU energy regulator</a>). <b>Nobody knows how much of it other ships will replace, or which case is closer.</b></p>
+  <h2>What could change it: a ban on Russian gas</h2>
+  <p>From 1 January 2027 the EU bans the Russian gas that comes by ship. That is about 15 in every 100 units of gas that arrive by ship (<a href="https://acer.europa.eu/sites/default/files/documents/Publications/ACER-Report-Russian-gas-imports-2026.pdf" target="_blank" rel="noopener">ACER, the EU energy regulator</a>). <b>Nobody knows which of these two cases is closer.</b></p>
   <div class="stats">
-    <div class="stat"><div class="small">All of it replaced</div><b id="m1"></b>full on 31 March, middle replay<div class="small" id="d1"></div></div>
-    <div class="stat"><div class="small">None of it replaced</div><b id="m2"></b>full on 31 March, middle replay<div class="small" id="d2"></div></div>
+    <div class="stat"><b>Case 1</b>Other countries send more gas, so storage falls no faster than before.<p style="margin-top:8px">Using up the normal gas is <b id="w1" style="display:inline;font:inherit;font-weight:600"></b>: <span id="d1"></span></p><div class="small" id="m1"></div></div>
+    <div class="stat"><b>Case 2</b>Nobody fills the gap, so storage falls faster.<p style="margin-top:8px">Using up the normal gas is <b id="w2" style="display:inline;font:inherit;font-weight:600"></b>: <span id="d2"></span></p><div class="small" id="m2"></div></div>
   </div>
+  <p class="small">We replay the rest of the winter 120 times, with different weather and gas arriving, and count how often storage ends below <span class="line"></span>%. This is an early estimate, not a forecast. The words "unlikely" and "about as likely as not" come from the <a href="https://ipcc.ch/report/ar6/wg1/downloads/report/IPCC_AR6_WGI_SPM.pdf" target="_blank" rel="noopener">UN climate panel's (IPCC)</a> scale: very unlikely is up to 10%, unlikely up to 33%, about as likely as not 33 to 66%. Our share of replays is not a true measured chance. Real storage readings stop at <span id="upto"></span>, so the level after that is calculated.</p>
 </section>
 
 <section>
   <h2>What if?</h2>
-  <label for="case">Russian gas by ship</label>
-  <select id="case"><option value="replaced">All of it replaced</option><option value="lost">None of it replaced</option></select>
+  <label for="case">The Russian gas ban</label>
+  <select id="case"><option value="replaced">Case 1: other countries fill the gap</option><option value="lost">Case 2: nobody fills the gap</option></select>
   <label for="colder" id="coldlabel"></label>
   <input type="range" id="colder" min="-2" max="2" step="1" value="0">
   <div class="ticks"><span>Milder</span><span>Colder</span></div>
@@ -114,13 +114,13 @@ select{font:inherit;width:100%;padding:6px;margin:4px 0 8px;background:var(--car
 const D = __DATA__;
 const $ = id => document.getElementById(id);
 const nice = s => new Date(s + "T00:00:00").toLocaleDateString("en-GB", {day:"numeric", month:"short", year:"numeric"});
-$("verdict").textContent = D.verdict;
 $("made").textContent = "made " + nice(D.made_on);
 $("upto").textContent = nice(D.storage_data_to);
 for (const [i, key] of [[1, "replaced"], [2, "lost"]]) {
   const t = D.today[key];
-  $("m" + i).textContent = t.middle + "%";
-  $("d" + i).textContent = `Worst ${t.worst}%, best ${t.best}%. Below ${D.low_line}% full: ${t.low} of ${t.runs} replays.`;
+  $("w" + i).textContent = t.word;
+  $("d" + i).textContent = `${t.low} of ${t.runs} replays (${Math.round(100 * t.low / t.runs)}%) end below ${D.low_line}% full.`;
+  $("m" + i).textContent = `On 31 March the middle replay is ${t.middle}% full. Worst ${t.worst}%, best ${t.best}%.`;
 }
 const inside = D.tests.filter(t => t.worst <= t.actual && t.actual <= t.best).length;
 $("testsum").textContent = `The real result was inside our range in ${inside} of ${D.tests.length} winters.`;
