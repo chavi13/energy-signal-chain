@@ -1,10 +1,12 @@
 """
-Steps 2 and 3 of the page's story.
+Steps 2, 3 and 4 of the page's story.
 
   Step 2  what the gas price did after winters with little gas left
   Step 3  the gas price above which oil is the cheaper fuel
+  Step 4  how much expensive gas takes from a European refinery
 
-All prices are shown in euros per MWh, the usual unit for wholesale gas.
+Steps 2 and 3 show prices in euros per MWh, the usual unit for wholesale gas.
+Step 4 shows US dollars per barrel of oil.
 """
 
 import csv
@@ -33,6 +35,27 @@ GAS_CO2, HEATING_OIL_CO2, FUEL_OIL_CO2 = 0.202, 0.267, 0.279
 NET_PER_GROSS = 0.902                # gas is sold on a slightly different energy basis
 CARBON_EUR_PER_TONNE = 80
 GAS_DELIVERY_EUR = 5                 # a guess, not sourced
+
+
+# Step 4: what was left of TotalEnergies' published European refining margin (already
+# after gas), US dollars. https://totalenergies.com/investors/main-indicators
+# 2021 and 2022 are quarters in $ per tonne (an older measure); 2026 is quarters in
+# $ per barrel.
+LEFT_USD_PER_TONNE = {"2021": (5.3, 10.2, 8.8, 16.7), "2022": (46.3, 145.7, 99.2, 73.6)}
+LEFT_2026_USD_PER_BARREL = (11.4, 13.5, 33.2)        # January to September
+BARRELS_PER_TONNE = 7.5
+# World Bank Pink Sheet, European gas, US dollars per MMBtu (2026: January to September).
+GAS_USD_BY_YEAR = {"2021": 16.12, "2022": 40.34, "2026": (13.63 + 15.58 + 21.53) / 3}
+GAS_MMBTU_PER_BARREL = 0.15          # our estimate, read from TotalEnergies' formula
+
+
+def refinery() -> list:
+    """Per barrel: what was left after gas, and the estimated gas bill."""
+    left = {year: sum(q) / len(q) / BARRELS_PER_TONNE for year, q in LEFT_USD_PER_TONNE.items()}
+    left["2026"] = sum(LEFT_2026_USD_PER_BARREL) / len(LEFT_2026_USD_PER_BARREL)
+    return [{"year": year, "left": round(value, 1),
+             "gas": round(GAS_MMBTU_PER_BARREL * GAS_USD_BY_YEAR[year], 1)}
+            for year, value in left.items()]
 
 
 def euros_per_mwh(usd_per_mmbtu: float, usd_per_eur: float) -> float:
