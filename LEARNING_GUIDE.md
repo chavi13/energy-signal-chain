@@ -468,6 +468,14 @@ arriving, the weather rule's gas use, and changes in storage records.
 
 This replaces the "14% middle" result in 8e, which used weather only.
 
+**Later changes, same day (c chose them):**
+
+- **The other supplies vary too.** Pipelines from places other than Norway, plus Europe's own gas, fell after 11 December in all four winters. They now rise and fall like shipments do. The Ukraine border is left out of that, because Russian gas through Ukraine ended in January 2025 and cannot end again.
+- **Low means below 11% full**, about the share held back for emergencies (ENTSOG).
+- **The words for chance** are the UN climate panel's (IPCC), applied to the share of replays.
+- **Russian gas ban.** From 1 January 2027 the EU stops buying Russian gas by ship, about 15% of shipments (ACER). We show two cases, all replaced and none replaced.
+- **Weather slider:** colder or milder, only for days after the forecast.
+
 ## 9. Change-it-yourself exercises
 
 Do each in your project folder, rerun `python scripts/build_m1.py`, and check with `scripts/show.py`.

@@ -43,7 +43,7 @@ def test_one(con, year: int) -> dict:
         f"""SELECT b.supply_gwh, b.storage_change_gwh, p.used_gwh, p.predicted_gwh
             FROM eu_gas_balance AS b JOIN eu_gas_predicted AS p USING (date)
             WHERE b.date > DATE '{start}' AND b.date <= DATE '{end}'""").df()
-    assumed = base_level(arrivals(con), start).sum() * len(rows)
+    assumed = base_level(arrivals(con), start)[["lng", "norway", "rest"]].sum() * len(rows)
     share = 100 / 1000 / final[1]  # GWh -> points of "% full"
     arriving = (assumed - rows["supply_gwh"].sum()) * share
     gas_use = (rows["used_gwh"].sum() - rows["predicted_gwh"].sum()) * share
