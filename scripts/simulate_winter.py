@@ -5,7 +5,8 @@ Winter risk engine: where will EU gas storage be on 31 March?
 
 We replay the rest of the winter many times. Each day uses the best we have:
 
-  Days that have happened   real temperature, real gas arriving
+  Days that have happened   the gas ENTSOG saw going into or out of storage
+  (or, if a report is missing, real temperature and real gas arriving)
   Next 10 days or so        forecast temperature
   After that                temperature from the same date in one of 30 past winters
   Gas arriving, future      recent level, with shipments (LNG), Norway and the other
@@ -97,7 +98,8 @@ def arrivals(con) -> pd.DataFrame:
     table = con.sql(
         """SELECT date, lng_gwh AS lng, norway_gwh AS norway,
                   other_pipeline_gwh + production_gwh AS rest,
-                  other_pipeline_gwh + production_gwh - ukraine_gwh AS rest_swing
+                  other_pipeline_gwh + production_gwh - ukraine_gwh AS rest_swing,
+                  entsog_storage_change_gwh AS stored, storage_reports AS reports
            FROM eu_gas_arrivals ORDER BY date"""
     ).df()
     table["date"] = table["date"].dt.date
@@ -107,6 +109,21 @@ def arrivals(con) -> pd.DataFrame:
 def base_level(flows: pd.DataFrame, start: dt.date) -> pd.Series:
     """Average arrivals over the 60 days ending on `start`."""
     return flows.loc[start - dt.timedelta(days=BASE_DAYS - 1):start].mean()
+
+
+def measured_storage(flows: pd.DataFrame, start: dt.date, days: list) -> np.ndarray:
+    """ENTSOG's daily storage change (GWh) for the days straight after the last reading.
+
+    Stops at the first day with fewer countries reporting than on the reading's
+    own day, so a missing report never looks like gas that did not move.
+    """
+    usual = flows.loc[start, "reports"]
+    out = []
+    for day in days:
+        if day not in flows.index or flows.loc[day, "reports"] < usual:
+            break
+        out.append(flows.loc[day, "stored"])
+    return np.array(out, dtype=float)
 
 
 def arrival_swings(flows: pd.DataFrame, start: dt.date, days: list, winters) -> tuple:
@@ -161,6 +178,9 @@ class Winter:
         self.real_total = np.array(
             [flows.loc[d, ["lng", "norway", "rest"]].sum() if real else 0.0 for d, real in zip(self.days, self.real)])
 
+        # Days after the reading where ENTSOG saw the storage flows themselves.
+        self.measured = measured_storage(flows, self.start, self.days) if use_known else np.array([])
+
         # Where the temperatures come from, for the chart.
         self.sources = [known[d][1] if d in known else "past winters" for d in self.days]
 
@@ -189,6 +209,7 @@ class Winter:
         # Every weather winter with every arrival winter.
         change = (supply[None, :, :] - self.used(colder)[:, None, :]) / 1000   # TWh
         change = change.reshape(-1, len(self.days))
+        change[:, :len(self.measured)] = self.measured / 1000      # what really moved
         storage = np.empty((len(change), len(self.days) + 1))
         storage[:, 0] = self.storage_now
         for i in range(len(self.days)):

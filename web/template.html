@@ -107,7 +107,7 @@ label{display:block;font-size:14px;margin-top:8px}
   <p>From 1 January 2027 the EU bans Russian gas sent by ship, about 15 in every 100 units arriving by ship. We think it can largely be replaced. December arrivals in Europe and the UK look set to be about 30% above last December (<a href="https://oilpricelive.com/news/eu-ban-russian-lng-starts-jan-1-us-gas" target="_blank" rel="noopener">Kpler, via Oil Price Live</a>), though our own count for the EU alone shows about 8%. So our main case assumes all of it is replaced: about <span id="likely"></span>% full. If none is, about <span id="worse"></span>%.</p>
   <div id="bars" class="bars" role="img" aria-label="How full gas storage was on 31 March in past years, and our estimate for 2027"></div>
   <p class="small">Each bar is how full storage was on 31 March. The dashed line is where emergency gas starts.</p>
-  <p class="small">Last real storage reading: <b class="last"></b>. It comes from a file downloaded by hand, so it does not update by itself. After that date the level is calculated, using real gas flows up to <b id="flowsto"></b>.</p>
+  <p class="small">Last real storage reading: <b class="last"></b>. Since then we add what went into or out of storage each day, as reported by the pipeline operators (<a href="https://transparency.entsog.eu/" target="_blank" rel="noopener">ENTSOG</a>). By that count storage was about <b id="levelnow"></b>% full on <b id="measuredto"></b>.</p>
   <div class="warnbox" id="warn" hidden></div>
   <ul id="cases"></ul>
   <p class="small">The lowest replays end at 0%. That would not happen in real life: storage cannot empty that fast, and people would use less gas as prices jumped.</p>
@@ -207,12 +207,12 @@ label{display:block;font-size:14px;margin-top:8px}
 
 <details>
 <summary>Gas day by day</summary>
-<p>The 60 days up to <b class="last"></b>. Each bar is the gas that arrived that day, by where it came from. The line is the gas used, which we <b>calculate</b>: gas arriving, plus gas taken out of storage (or minus gas put in). Nobody measures it directly. Units are TWh a day.</p>
+<p>The 60 days up to <b class="measured"></b>. Each bar is the gas that arrived that day, by where it came from. The line is the gas used, which we <b>calculate</b>: gas arriving, plus gas taken out of storage (or minus gas put in). Nobody measures it directly. Units are TWh a day.</p>
 <div class="key"><span><i style="background:var(--s1)"></i>Ships (LNG)</span><span><i style="background:var(--s2)"></i>Norway pipes</span><span><i style="background:var(--s3)"></i>Other pipes</span><span><i style="background:var(--s4)"></i>Europe's own</span><span><i style="background:var(--ink);height:3px;vertical-align:3px"></i>Used (calculated)</span></div>
 <svg id="daily" viewBox="0 0 660 300" role="img" aria-label="Gas arriving each day by source, with gas used, for the last 60 days"></svg>
 <h3>The last 14 days, in TWh</h3>
 <div class="scroll"><table id="daytable"></table></div>
-<p class="small">*Used is calculated. "Storage change": a minus means gas was taken out. Sources: ENTSOG (arriving), GIE AGSI+ (storage).</p>
+<p class="small">*Used is calculated. "Storage change": a minus means gas was taken out. Sources: ENTSOG (arriving, and storage change after <span class="last"></span>), GIE AGSI+ (storage up to then).</p>
 <h3>Our "used" figure against Eurostat's</h3>
 <p>Eurostat publishes its own count of gas used, about two months later. We are usually a few per cent below it. A month is marked <b>unusual</b> if our gap is more than 3 points away from its usual size, or more than 6% in total.</p>
 <div class="scroll"><table id="eurotable"></table></div>
@@ -223,7 +223,7 @@ label{display:block;font-size:14px;margin-top:8px}
 
 <h3>The storage estimate</h3>
 <p id="weatherdates"></p>
-<p>We replay the rest of the winter 120 times: the weather of 30 past winters, each paired with how gas arrived in 4 past winters. Then we count how often storage ends below <span class="line"></span>%. Real storage readings stop at <span id="upto"></span>, so the level after that is calculated.</p>
+<p>We replay the rest of the winter 120 times: the weather of 30 past winters, each paired with how gas arrived in 4 past winters. Then we count how often storage ends below <span class="line"></span>%. Our last storage reading is from <span id="upto"></span>. After it we use ENTSOG's daily storage flows. Tested from November and December starts in five past winters, that was typically off by 0.4 points after 20 days and 2.6 after 110 days (at worst 4.5).</p>
 <svg id="chart" viewBox="0 0 660 300" role="img" aria-label="How full the gas stores are from December 2026 to March 2027"></svg>
 <p class="small">Your choice from "Try it yourself". Blue line: the middle replay. Shaded area: worst to best. Dashed line: emergency gas.</p>
 <p>The words "unlikely" and "about as likely as not" come from the <a href="https://ipcc.ch/report/ar6/wg1/downloads/report/IPCC_AR6_WGI_SPM.pdf" target="_blank" rel="noopener">UN climate panel's (IPCC)</a> scale: very unlikely is up to 10%, unlikely up to 33%, about as likely as not 33 to 66%. Our share of replays is not a true measured chance.</p>
@@ -244,7 +244,7 @@ label{display:block;font-size:14px;margin-top:8px}
 
 <h3>What this assumes</h3>
 <ul>
-  <li>Days that have happened use the real temperature and the real gas arriving. About the next 10 days use a weather forecast.</li>
+  <li>Days that have happened use the storage flows ENTSOG reported. About the next 10 days use a weather forecast.</li>
   <li>Other pipelines and Europe's own gas rise and fall as in those 4 winters. We ignore the Ukraine border there, because Russian gas through Ukraine ended in January 2025 and cannot end again.</li>
   <li>The weather slider changes only days after the forecast.</li>
   <li>Days colder than 3°C on average are assumed to burn extra gas. Only a few such days have been seen, so how much extra is uncertain.</li>
@@ -361,7 +361,9 @@ if (age >= 2) problems.push(`This page was last rebuilt on ${nice(D.made_on)}, $
 if (D.weather.old) problems.push(`The weather could not be updated. Real temperatures run only to ${nice(D.weather.real_to)}.`);
 $("stale").hidden = !problems.length;
 $("stale").textContent = problems.join(" ");
-$("flowsto").textContent = nice(D.flows_to);
+$("levelnow").textContent = Math.round(D.level_now);
+$("measuredto").textContent = nice(D.measured_to);
+document.querySelectorAll(".measured").forEach(e => e.textContent = nice(D.measured_to));
 const written = n => `Written by AI (Claude) from the page's numbers on ${nice(n.date)}. It does not update.`;
 D.notes.forEach((n, i) => {
   const text = document.createElement("div"); text.innerHTML = n.html;   // our own text, from story/notes.json

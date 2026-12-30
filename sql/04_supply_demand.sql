@@ -92,7 +92,9 @@ daily AS (
         -- Storage seen from the pipes: exit = injected, entry = withdrawn.
         coalesce(sum(gwh) FILTER (source = 'storage' AND direction = 'exit'), 0)
           - coalesce(sum(gwh) FILTER (source = 'storage' AND direction = 'entry'), 0)
-          AS entsog_storage_change_gwh
+          AS entsog_storage_change_gwh,
+        -- How many countries reported storage that day, to spot a missing report.
+        count(DISTINCT point) FILTER (source = 'storage') AS storage_reports
     FROM counted
     GROUP BY date
 )
