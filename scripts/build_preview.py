@@ -25,7 +25,7 @@ from simulate_winter import Winter
 LOW_LINE = 10                        # "low" means below this % on 31 March. PROVISIONAL.
 LNG_STEPS = range(-30, 11, 5)        # % change in shipments
 NORWAY_STEPS = range(-20, 1, 5)      # % change in Norway's gas
-METHOD = "weather, shipments and Norway"
+METHOD = "weather, shipments and Norway, extra gas on very cold days"
 TEMPLATE = REPO_ROOT / "web" / "template.html"
 WHY = REPO_ROOT / "web" / "why.txt"  # c's explanation, in c's own words
 PAGE = REPO_ROOT / "web" / "preview.html"

@@ -373,7 +373,9 @@ Cold days mean more heating, so more gas. **HDD** (heating degree days) measures
 
 **New files:** `scripts/download_weather.py` fetches temperatures for 11 cities; `scripts/load_weather.py` puts them in the database; `sql/06_weather_demand.sql` makes one European cold number per day; `scripts/fit_weather.py` finds the rule.
 
-**The rule** (GWh per day): used = 6,086 + 586 × HDD, minus 1,541 on Saturdays and Sundays. So one degree colder across Europe on a heating day adds about 586 GWh a day. Example: a weekday at HDD 15 gives about 14,900 GWh.
+**The rule** (GWh per day): used = 6,150 + 568 × HDD, plus another 313 for every HDD above 15 (colder than 3°C), minus 1,549 on Saturdays and Sundays. So one degree colder adds about 568 GWh a day, and about 880 once it is below 3°C. Example: a weekday at 0°C (HDD 18) gives about 17,300 GWh.
+
+**Why the extra:** the simpler rule guessed about 18,100 GWh for weekdays at -2.5°C, while Europe really used about 20,100. The new rule guesses 19,500. Only a few days have been that cold, so the size of the extra is uncertain.
 
 **How good:** learned on 2023-2025 and tested on 2026, it explains 94% of the day-to-day swings, and a typical week is off by about 6%.
 
