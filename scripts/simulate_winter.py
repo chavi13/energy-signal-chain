@@ -73,10 +73,13 @@ def known_days() -> dict:
     return known
 
 
-def simulate(con: duckdb.DuckDBPyConnection, known: dict) -> pd.DataFrame:
+def simulate(con: duckdb.DuckDBPyConnection, known: dict,
+             supply_change: float = 0.0, change_from: dt.date = None) -> pd.DataFrame:
     """One storage path per past winter, from the latest day to 31 March.
 
     `known` holds real and forecast days. Pass {} to use past winters only.
+    `supply_change` is a "what if": -0.05 means 5% less gas arrives, on every
+    day from `change_from` onwards.
     """
     # Where we start: the newest day of storage data.
     start, storage_now, capacity = con.sql(
@@ -112,8 +115,11 @@ def simulate(con: duckdb.DuckDBPyConnection, known: dict) -> pd.DataFrame:
             used = base + per_degree * hdd
             if day.weekday() >= 5:  # 5 = Saturday, 6 = Sunday
                 used += weekend
+            arriving = supply
+            if change_from is None or day >= change_from:
+                arriving = supply * (1 + supply_change)
             # The balance from M1: supply - used = storage change.
-            storage += (supply - used) / 1000  # GWh to TWh
+            storage += (arriving - used) / 1000  # GWh to TWh
             storage = min(max(storage, 0), capacity)  # never below empty or above full
             rows.append((winter, day, storage, 100 * storage / capacity))
     return pd.DataFrame(rows, columns=["winter", "date", "storage_twh", "full_pct"])
