@@ -32,8 +32,11 @@ LNG_STEPS = range(-30, 11, 5)        # % change in shipments
 NORWAY_STEPS = range(-20, 1, 5)      # % change in Norway's gas
 COLDER_STEPS = range(-2, 3)          # degrees colder (+) or milder (-), after the forecast
 METHOD = "pipelines also vary, 11% low line"
+SETTLE_DAYS = 3                      # operators still correct the newest days of gas flows
+FLOWS_MAX_AGE = 4                    # days; older than this and no new page is built
 CASES = {"replaced": "Russian gas replaced", "lost": "Russian gas not replaced"}
 TEMPLATE = REPO_ROOT / "web" / "template.html"
+NOTES = REPO_ROOT / "story" / "notes.json"   # weekly notes, newest first
 WHY = REPO_ROOT / "web" / "why.txt"  # c's explanation, in c's own words
 PAGE = REPO_ROOT / "web" / "preview.html"
 RECORD = REPO_ROOT / "record" / "verdicts.csv"
@@ -113,12 +116,17 @@ def save_verdict(entry: dict) -> list:
 
 def compare_with_real(con, winter: Winter, paths: np.ndarray) -> list:
     """Freeze what we calculated the first time, then set real readings beside it."""
-    if not CALCULATED.exists():
-        middle = np.median(paths, axis=0)
-        write_csv(CALCULATED, [
-            {"date": d.isoformat(), "calculated_pct": round(float(middle[i + 1]), 2),
-             "made_on": dt.date.today().isoformat()}
-            for i, d in enumerate(winter.days) if winter.real[i]])
+    saved = read_csv(CALCULATED)
+    done = {r["date"] for r in saved}
+    middle = np.median(paths, axis=0)
+    # Days are added once their gas flows have had time to settle, and never changed.
+    settled = dt.date.today() - dt.timedelta(days=SETTLE_DAYS)
+    new = [{"date": d.isoformat(), "calculated_pct": round(float(middle[i + 1]), 2),
+            "made_on": dt.date.today().isoformat()}
+           for i, d in enumerate(winter.days)
+           if winter.real[i] and d <= settled and d.isoformat() not in done]
+    if new:
+        write_csv(CALCULATED, saved + new)
     real = {d.isoformat(): pct for d, pct in con.sql("SELECT date, full_pct FROM eu_storage").fetchall()}
     return [{"date": r["date"], "calculated": float(r["calculated_pct"]), "real": real[r["date"]]}
             for r in read_csv(CALCULATED) if r["date"] in real]
@@ -145,6 +153,15 @@ def against_eurostat(con) -> list:
              "warning": bool(w)} for m, o, e, g, u, w in reversed(rows)]
 
 
+def flows_date(winter: Winter) -> str:
+    """The last day with real gas flows. Stops the build if the flows have gone stale."""
+    real = [d for i, d in enumerate(winter.days) if winter.real[i]]
+    last = max(real, default=winter.start)
+    if last < dt.date.today() - dt.timedelta(days=FLOWS_MAX_AGE):
+        raise SystemExit(f"Gas flows stop at {last}. Too old to publish as today's page.")
+    return last.isoformat()
+
+
 def weather_dates() -> dict:
     """How new the weather behind this build is, so old weather never looks new."""
     known = known_weather()
@@ -165,6 +182,7 @@ def main() -> None:
                 summary(winter.run(lng / 100, norway / 100, colder, case == "lost"))
             for lng in LNG_STEPS for norway in NORWAY_STEPS
             for colder in COLDER_STEPS for case in CASES}
+        flows_to = flows_date(winter)
         check = compare_with_real(con, winter, winter.run())
         daily = day_by_day(con)
         eurostat = against_eurostat(con)
@@ -201,6 +219,8 @@ def main() -> None:
     data = {
         "capacity": round(winter.capacity, 1),
         "weather": weather_dates(),
+        "flows_to": flows_to,
+        "notes": json.loads(NOTES.read_text()),
         "published": published,
         # Older methods stay in the file, but the page shows only the current one.
         "low_line": LOW_LINE,

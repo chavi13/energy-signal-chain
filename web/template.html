@@ -65,6 +65,7 @@ label{display:block;font-size:14px;margin-top:8px}
 <header>
   <div class="small">Europe's gas this winter · <span id="made"></span></div>
   <h1 id="headline"></h1>
+  <div class="warnbox" id="stale" hidden></div>
   <div class="scroll" style="margin-bottom:8px"><table id="summary"><thead><tr><th>Step</th><th>Signal</th><th>Where things stand now</th></tr></thead><tbody></tbody></table></div>
   <p class="small"><b>Alert</b> means look closely. <b>Watch</b> means keep an eye on it. <b>Calm</b> means nothing unusual.</p>
   <p class="small" id="pricenote" hidden>The gas price and oil signals use November averages. Gas was lower in late December, about €65: at that level the price signal would be Watch, and oil would stay on Watch.</p>
@@ -73,15 +74,10 @@ label{display:block;font-size:14px;margin-top:8px}
 </header>
 
 <section>
-  <h2>Weekly note, 30 December 2026</h2>
-  <p><b>Europe is likely to end this winter with little gas, and gas is still expensive.</b></p>
-  <p><b>Gas left.</b> Storage was 54.7% full on 28 December (<a href="https://www.gaslevel.eu/" target="_blank" rel="noopener">gaslevel.eu</a>). We estimate about 19% on 31 March. In 22 of our 120 replays it ends below 11%, the emergency gas.</p>
-  <p><b>Ships.</b> In November neither Europe nor Asia clearly paid more for US gas. In September, the latest month we have, 55% of US ship gas went to Europe and 30% to Asia.</p>
-  <p><b>Gas price.</b> November averaged €87 per MWh. It was lower by late December, about €65 (<a href="https://oilprice.com/Latest-Energy-News/World-News/European-Gas-Prices-Near-Four-Month-Low-as-Stock-Draws-Slow.html" target="_blank" rel="noopener">Oilprice.com</a>). On 10 December, gas for next summer was about €60, against €76 for January to March (<a href="https://serbia-energy.eu/ttf-front-month-at-e78-02-mwh-as-summer-2027-gas-trades-above-winter/" target="_blank" rel="noopener">Serbia Energy</a>).</p>
-  <p><b>Oil.</b> At November prices, heavy fuel oil was cheaper to burn than gas. Heating oil was not.</p>
-  <p><b>Refineries.</b> From July to September, gas took only about 9% of what refineries made on a barrel. They are hardly feeling it.</p>
-  <p><b>What could change this:</b> a cold spell, a supply problem, or less Russian gas being replaced than we assume.</p>
-  <p class="small">A one-off note, written by hand on that date. It does not update.</p>
+  <h2 id="notetitle"></h2>
+  <div id="note"></div>
+  <p class="small" id="noteby"></p>
+  <details id="oldnotes" hidden><summary>Older notes</summary></details>
 </section>
 
 <details>
@@ -111,7 +107,7 @@ label{display:block;font-size:14px;margin-top:8px}
   <p>From 1 January 2027 the EU bans Russian gas sent by ship, about 15 in every 100 units arriving by ship. We think it can largely be replaced. December arrivals in Europe and the UK look set to be about 30% above last December (<a href="https://oilpricelive.com/news/eu-ban-russian-lng-starts-jan-1-us-gas" target="_blank" rel="noopener">Kpler, via Oil Price Live</a>), though our own count for the EU alone shows about 8%. So our main case assumes all of it is replaced: about <span id="likely"></span>% full. If none is, about <span id="worse"></span>%.</p>
   <div id="bars" class="bars" role="img" aria-label="How full gas storage was on 31 March in past years, and our estimate for 2027"></div>
   <p class="small">Each bar is how full storage was on 31 March. The dashed line is where emergency gas starts.</p>
-  <p class="small">Last real storage reading: <b class="last"></b>. It comes from a file downloaded by hand, so it does not update by itself.</p>
+  <p class="small">Last real storage reading: <b class="last"></b>. It comes from a file downloaded by hand, so it does not update by itself. After that date the level is calculated, using real gas flows up to <b id="flowsto"></b>.</p>
   <div class="warnbox" id="warn" hidden></div>
   <ul id="cases"></ul>
   <p class="small">The lowest replays end at 0%. That would not happen in real life: storage cannot empty that fast, and people would use less gas as prices jumped.</p>
@@ -358,6 +354,26 @@ for (const s of D.signals) {
   const d = document.createElement("div"); d.className = "small"; d.textContent = s.detail; tr.children[2].appendChild(d);
   $("summary").tBodies[0].appendChild(tr);
 }
+// Say so when the daily update has stopped, or ran on old weather.
+const age = Math.floor((Date.now() - new Date(D.made_on + "T00:00:00Z")) / 86400000);
+const problems = [];
+if (age >= 2) problems.push(`This page was last rebuilt on ${nice(D.made_on)}, ${age} days ago. Newer figures are not in it.`);
+if (D.weather.old) problems.push(`The weather could not be updated. Real temperatures run only to ${nice(D.weather.real_to)}.`);
+$("stale").hidden = !problems.length;
+$("stale").textContent = problems.join(" ");
+$("flowsto").textContent = nice(D.flows_to);
+const written = n => `Written by AI (Claude) from the page's numbers on ${nice(n.date)}. It does not update.`;
+D.notes.forEach((n, i) => {
+  const text = document.createElement("div"); text.innerHTML = n.html;   // our own text, from story/notes.json
+  if (i === 0) {
+    $("notetitle").textContent = `Weekly note, ${nice(n.date)}`;
+    $("note").appendChild(text); $("noteby").textContent = written(n);
+  } else {
+    const h = document.createElement("h3"); h.textContent = nice(n.date);
+    const by = document.createElement("p"); by.className = "small"; by.textContent = written(n);
+    $("oldnotes").append(h, text, by); $("oldnotes").hidden = false;
+  }
+});
 // The note about late December only holds while November is the latest price month.
 $("pricenote").hidden = D.oil.month !== "November 2026";
 $("worse").textContent = Math.round(D.today.lost.middle);
