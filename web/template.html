@@ -98,11 +98,6 @@ label{display:block;font-size:14px;margin-top:8px}
   <p class="small">Be careful: only some factories and buildings have equipment that can burn oil. In 2022, switching to oil was only a small part of the fall in gas use (<a href="https://iea.org/commentaries/europe-s-energy-crisis-what-factors-drove-the-record-fall-in-natural-gas-demand-in-2022" target="_blank" rel="noopener">IEA</a>). We added 5 euros per MWh for delivering gas, which is a guess, and 80 euros per tonne for the EU's charge on CO2. The cost of installing or restarting oil equipment is left out.</p>
 </section>
 
-<section>
-  <h2>What I think</h2>
-  <p id="why"></p>
-</section>
-
 <details>
 <summary>How we worked this out</summary>
 
@@ -210,7 +205,6 @@ function row(body, cells) {
 }
 for (const r of D.record) row($("record"), [nice(r.made_on), r.method + ": " + r.verdict.replace("31 March", "31 March 2027"), r.middle_pct + "%", "Not known yet"]);
 for (const t of D.tests) row($("tests"), [t.winter, t.middle + "%", t.worst + " to " + t.best + "%", t.actual + "%"]);
-$("why").textContent = D.why || "This part is yours to write. It is empty until you do.";
 if (D.check.length) {
   const last = D.check[D.check.length - 1], gap = (last.calculated - last.real).toFixed(1);
   $("checktext").textContent = `On ${nice(last.date)} we calculated ${last.calculated}% and the real reading was ${last.real}%. Difference: ${gap} points.`;
