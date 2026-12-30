@@ -23,6 +23,7 @@ import pandas as pd
 from backtest import backtest
 from download_weather_forecast import FORECAST_FILE
 from load_storage import DB_PATH, REPO_ROOT
+from signals import signals
 from simulate_winter import Winter, known_weather
 from story import oil_history, oil_switch, refinery, switch_2022, winters
 
@@ -220,6 +221,8 @@ def main() -> None:
         "oil": oil_switch(),
         "oil_history": oil_history(),
         "switch": switch_2022(),
+        "signals": signals(today["replaced"]["middle"], today["lost"]["middle"],
+                           entry["made_on"]),
         "refinery": refinery(),
         "why": "" if why.startswith("TO WRITE") else why,
     }

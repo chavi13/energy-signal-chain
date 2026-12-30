@@ -65,16 +65,45 @@ label{display:block;font-size:14px;margin-top:8px}
 <header>
   <div class="small">Europe's gas this winter · <span id="made"></span></div>
   <h1 id="headline"></h1>
-  <div class="scroll" style="margin-bottom:14px"><table id="summary"><thead><tr><th>Step</th><th>Where things stand now</th></tr></thead><tbody>
-    <tr><td>Gas left</td><td>Low: about <span id="summaryleft"></span>% full by 31 March</td></tr>
-    <tr><td>Ships</td><td>Europe and Asia pay about the same</td></tr>
-    <tr><td>Gas price</td><td>Probably cheaper next summer, but it could jump</td></tr>
-    <tr><td>Oil</td><td>Heavy fuel oil is cheaper than gas, heating oil isn't</td></tr>
-    <tr><td>Refineries</td><td>Earning well, so they hardly feel the gas bill</td></tr>
-  </tbody></table></div>
+  <div class="scroll" style="margin-bottom:8px"><table id="summary"><thead><tr><th>Step</th><th>Signal</th><th>Where things stand now</th></tr></thead><tbody></tbody></table></div>
+  <p class="small"><b>Alert</b> means look closely. <b>Watch</b> means keep an eye on it. <b>Calm</b> means nothing unusual.</p>
+  <p class="small" id="pricenote" hidden>The gas price and oil signals use November averages. Gas was lower in late December, about €65: at that level the price signal would be Watch, and oil would stay on Watch.</p>
   <p>Why care? Gas will probably be cheaper next summer than now. But with so little in storage, a cold spell or a supply problem could push the price up fast. And when gas is dear, some factories burn oil instead.</p>
   <p class="small">An early estimate, not a forecast.</p>
 </header>
+
+<section>
+  <h2>Weekly note, 30 December 2026</h2>
+  <p><b>Europe is likely to end this winter with little gas, and gas is still expensive.</b></p>
+  <p><b>Gas left.</b> Storage was 54.7% full on 28 December (<a href="https://www.gaslevel.eu/" target="_blank" rel="noopener">gaslevel.eu</a>). We estimate about 19% on 31 March. In 22 of our 120 replays it ends below 11%, the emergency gas.</p>
+  <p><b>Ships.</b> In November neither Europe nor Asia clearly paid more for US gas. In September, the latest month we have, 55% of US ship gas went to Europe and 30% to Asia.</p>
+  <p><b>Gas price.</b> November averaged €87 per MWh. It was lower by late December, about €65 (<a href="https://oilprice.com/Latest-Energy-News/World-News/European-Gas-Prices-Near-Four-Month-Low-as-Stock-Draws-Slow.html" target="_blank" rel="noopener">Oilprice.com</a>). On 10 December, gas for next summer was about €60, against €76 for January to March (<a href="https://serbia-energy.eu/ttf-front-month-at-e78-02-mwh-as-summer-2027-gas-trades-above-winter/" target="_blank" rel="noopener">Serbia Energy</a>).</p>
+  <p><b>Oil.</b> At November prices, heavy fuel oil was cheaper to burn than gas. Heating oil was not.</p>
+  <p><b>Refineries.</b> From July to September, gas took only about 9% of what refineries made on a barrel. They are hardly feeling it.</p>
+  <p><b>What could change this:</b> a cold spell, a supply problem, or less Russian gas being replaced than we assume.</p>
+  <p class="small">A one-off note, written by hand on that date. It does not update.</p>
+</section>
+
+<details>
+<summary>How each signal is decided</summary>
+<p>Only the 11% line comes from an outside source. The other cut-offs are our own choice.</p>
+<div class="scroll"><table><thead><tr><th>Step</th><th>Alert</th><th>Watch</th><th>Calm</th></tr></thead><tbody>
+  <tr><td>Gas left on 31 March</td><td>below 11% (<a href="https://www.entsog.eu/sites/default/files/2026-10/SO0072-26_Winter%20Supply%20Outlook%202026-27.pdf" target="_blank" rel="noopener">emergency gas</a>)</td><td>11% to 35%</td><td>35% or more</td></tr>
+  <tr><td>Ships</td><td>Asia clearly pays more</td><td>not used</td><td>anything else</td></tr>
+  <tr><td>Gas price, against the 12 months before</td><td>more than 25% higher</td><td>10% to 25% higher</td><td>less than 10% higher</td></tr>
+  <tr><td>Oil</td><td>both oils cheaper than gas</td><td>one oil cheaper</td><td>gas cheapest</td></tr>
+  <tr><td>Refineries: gas as a share of money made per barrel</td><td>more than 50%</td><td>25% to 50%</td><td>less than 25%</td></tr>
+</tbody></table></div>
+<p class="small">"Clearly pays more" means the same answer on both routes, with ship hire from $12,500 to $150,000 a day.</p>
+<h3>Would the rules have warned us before?</h3>
+<ul>
+  <li><b>Gas left:</b> using what we would have estimated each December, it warns for the winters ending 2022, 2025 and 2026. All three did end below 35%. We picked 35% after seeing these winters: with 30% it would have stayed calm in December 2021.</li>
+  <li><b>Ships:</b> Asia clearly paid more only once, in October 2023, and most US ship gas still went to Europe. Our Europe price starts in April 2023.</li>
+  <li><b>Gas price:</b> Alert in all 12 months of 2021 and 9 months of 2022, none in 2023. It reacts after the price has moved and does not predict.</li>
+  <li><b>Oil:</b> Watch from August 2021, Alert from September 2021, and Alert in 10 months of 2022. Real switching to oil in 2022 was small.</li>
+  <li><b>Refineries:</b> Alert in 2021 (gas took 64%), Watch in 2022 (33%), Calm from 2023 to 2025. Based on one company's earnings and our estimate of gas used.</li>
+</ul>
+</details>
 
 <section>
   <h2>1. How much gas will be left on 31 March 2027?</h2>
@@ -321,7 +350,16 @@ function storage(yours) {
     ...(yours === null ? [] : [bar("2027, your choice", yours, 70, "warm", D.low_line, `${Math.round(yours)}%`)]));
 }
 $("likely").textContent = Math.round(D.today.replaced.middle);
-$("summaryleft").textContent = Math.round(D.today.replaced.middle);
+const tone = {Alert: "var(--warn)", Watch: "var(--s4)", Calm: "var(--muted)"};
+for (const s of D.signals) {
+  const tr = document.createElement("tr");
+  for (const v of [s.step, s.signal, s.text]) { const td = document.createElement("td"); td.textContent = v; tr.appendChild(td); }
+  tr.children[1].style.cssText = `font-weight:600;white-space:nowrap;border-left:4px solid ${tone[s.signal]}`;
+  const d = document.createElement("div"); d.className = "small"; d.textContent = s.detail; tr.children[2].appendChild(d);
+  $("summary").tBodies[0].appendChild(tr);
+}
+// The note about late December only holds while November is the latest price month.
+$("pricenote").hidden = D.oil.month !== "November 2026";
 $("worse").textContent = Math.round(D.today.lost.middle);
 $("ours").textContent = `about ${Math.round(D.today.replaced.middle)}%, or ${Math.round(D.today.lost.middle)}% if nothing is replaced`;
 for (const [key, name] of [["replaced", "Main case (other countries fill the gap)"], ["lost", "Worse case (nobody fills the gap)"]]) {

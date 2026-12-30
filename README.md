@@ -61,6 +61,7 @@ python scripts/show.py "SELECT * FROM eu_storage_monthly ORDER BY month DESC LIM
 | `scripts/download_weather_forecast.py` | Downloads the last few days and the 10-day forecast |
 | `scripts/simulate_winter.py` | Winter estimate: 120 replays to 31 March |
 | `scripts/build_preview.py` | Builds `web/preview.html`, a summary table, then a five-step story: gas left on 31 March, where gas ships go, gas price after low winters, when oil is cheaper, what expensive gas does to refineries |
+| `scripts/signals.py` | The rule for each of the five steps: Alert, Watch or Calm, shown in the table at the top of the page |
 | `scripts/story.py` | Steps 2 to 4: price history (`story/winters.csv`), the oil-or-gas price in euros per MWh, and the refinery gas bill in US dollars per barrel |
 | `record/verdicts.csv` | Each verdict as it was made, to be scored later |
 | `record/published_readings.csv` | Storage readings seen in the news, to check our calculated level. Typed in by hand |
