@@ -81,6 +81,46 @@ def breakeven(oil_eur_per_mwh: float, oil_co2: float) -> float:
     return (oil_eur_per_mwh + carbon) * NET_PER_GROSS - GAS_DELIVERY_EUR
 
 
+# Step 3, the long view. One row per month from 2005: World Bank European gas
+# price, the monthly average of the EU Weekly Oil Bulletin (EU average without
+# taxes) and Eurostat's exchange rate.
+OIL_HISTORY = REPO_ROOT / "story" / "oil_history.csv"
+
+
+def oil_history() -> list:
+    """Gas price and the two "oil is cheaper above this" prices, month by month.
+
+    Every month uses the same CO2 charge and delivery guess as November 2026.
+    """
+    with OIL_HISTORY.open() as f:
+        return [{
+            "month": r["month"],
+            "gas": round(euros_per_mwh(float(r["gas_usd_mmbtu"]), float(r["usd_per_eur"])), 1),
+            "fuel_oil": round(breakeven(
+                float(r["fuel_oil_eur_t"]) / FUEL_OIL_MWH_PER_TONNE, FUEL_OIL_CO2), 1),
+            "heating_oil": round(breakeven(
+                float(r["heating_oil_eur_1000l"]) / HEATING_OIL_MWH_PER_1000L, HEATING_OIL_CO2), 1),
+        } for r in csv.DictReader(f)]
+
+
+# Eurostat energy balance (nrg_bal_c), EU27, petajoules, 2021, 2022, 2023.
+# Industry is final energy use (FC_IND_E): oil is gas oil, fuel oil, LPG and
+# petroleum coke. Refineries are their own energy use (NRG_PR_E): oil is fuel oil,
+# LPG and gas oil. Refinery gas, their own by-product, is left out.
+SWITCH_PJ = {
+    "Industry": {"gas": (3454, 2980, 2810), "oil": (760, 803, 761)},
+    "Refineries": {"gas": (343, 194, 247), "oil": (83, 140, 123)},
+}
+PJ_PER_BCM = 35  # about the energy in one billion cubic metres of gas
+
+
+def switch_2022() -> list:
+    """The same numbers in billion cubic metres of gas, or the same energy from oil."""
+    return [{"who": who, **{fuel: [round(v / PJ_PER_BCM, 1) for v in values]
+                            for fuel, values in fuels.items()}}
+            for who, fuels in SWITCH_PJ.items()]
+
+
 def oil_switch() -> dict:
     return {
         "month": MONTH,

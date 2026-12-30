@@ -117,11 +117,28 @@ label{display:block;font-size:14px;margin-top:8px}
 
 <section>
   <h2>3. When is oil cheaper than gas?</h2>
+  <p><b>Heavy fuel oil often wins when gas is dear, as it is now. Heating oil rarely does.</b></p>
   <p id="oiltext"></p>
   <p>Gas has got cheaper since November. By late December it was lower, but still high enough that heavy fuel oil stayed cheaper (<a href="https://oilprice.com/Latest-Energy-News/World-News/European-Gas-Prices-Near-Four-Month-Low-as-Stock-Draws-Slow.html" target="_blank" rel="noopener">Oilprice.com</a>).</p>
   <div id="oil" class="bars" role="img" aria-label="Gas price compared with the price at which each oil becomes cheaper"></div>
   <p class="small">The dashed line is the gas price. A bar that stops left of the line means that oil was the cheaper fuel.</p>
-  <p class="small">Be careful: only some factories and buildings have equipment that can burn oil. In 2022, switching to oil was only a small part of the fall in gas use (<a href="https://iea.org/commentaries/europe-s-energy-crisis-what-factors-drove-the-record-fall-in-natural-gas-demand-in-2022" target="_blank" rel="noopener">IEA</a>). We added 5 euros per MWh for delivering gas, which is a guess, and 80 euros per tonne for the EU's charge on CO2. The cost of installing or restarting oil equipment is left out.</p>
+  <p class="small">We added 5 euros per MWh for delivering gas, which is a guess, and 80 euros per tonne for the EU's charge on CO2.</p>
+
+  <h3>How often has oil been cheaper since 2005?</h3>
+  <p id="longtext"></p>
+  <div class="key"><span><i style="background:var(--ink)"></i>Gas price</span><span><i style="background:var(--s2)"></i>Heavy fuel oil is cheaper above this</span><span><i style="background:var(--s1)"></i>Heating oil is cheaper above this</span></div>
+  <svg id="long" viewBox="0 0 660 300" role="img" aria-label="Monthly gas price since 2005 against the prices at which heavy fuel oil and heating oil become cheaper"></svg>
+  <p class="small">Euros per MWh, monthly averages. Where the black line is above a coloured line, that oil was cheaper than gas.</p>
+  <p class="small">Be careful: every month uses today's 80 euro CO2 charge and 5 euro delivery guess. The charge was lower in earlier years, so the older oil lines sit up to about 6 euros too high. With no CO2 charge at all, fuel oil would win in <span id="nocarbon"></span> months, not <span id="withcarbon"></span>.</p>
+
+  <h3>Did anyone really switch in 2022?</h3>
+  <p><b>Yes, but only a little.</b> Gas got very expensive. EU industry and refineries used about 18 billion cubic metres less gas than in 2021, and only about 3 billion more in oil.</p>
+  <div id="switch" class="bars" role="img" aria-label="Gas and oil burned by EU industry and refineries in 2021, 2022 and 2023"></div>
+  <p class="small">Billions of cubic metres of gas, or the amount of oil with the same energy. A yearly total cannot show in which month the change came.</p>
+  <p><b>Which oil?</b> Industry burned 9.4 million tonnes of gas oil (the family heating oil belongs to) in 2022, against 9.0 in 2021, and 2.4 million tonnes of heavy fuel oil, against 2.3. It used 2.7 million tonnes of LPG, against 2.3. Refineries burned 2.3 million tonnes of fuel oil, against 1.6.</p>
+  <p class="small">The tonnes are our conversion of Eurostat's energy figures.</p>
+  <p class="small">Other reasons gas use fell: factories made less of the things that need most gas (chemicals output fell 4% in 2022, and by 2023 was 14% below 2021), they saved energy, and the weather was mild. Refineries also made more fuel in 2022, so part of their extra oil may be extra work, not switching. The <a href="https://iea.org/commentaries/europe-s-energy-crisis-what-factors-drove-the-record-fall-in-natural-gas-demand-in-2022" target="_blank" rel="noopener">IEA</a> estimated about 7 billion for switching in industry, more than we see here.</p>
+  <p class="small">Only some factories and buildings have equipment that can burn oil. The cost of installing or restarting it is left out. Sources: gas <a href="https://www.worldbank.org/en/research/commodity-markets" target="_blank" rel="noopener">World Bank</a>, oil <a href="https://energy.ec.europa.eu/data-and-analysis/weekly-oil-bulletin_en" target="_blank" rel="noopener">EU Weekly Oil Bulletin</a>, use <a href="https://ec.europa.eu/eurostat/databrowser/view/nrg_bal_c" target="_blank" rel="noopener">Eurostat</a>.</p>
 </section>
 
 <section>
@@ -313,6 +330,34 @@ $("oil").replaceChildren(
   bar("Gas price", o.gas, scaleMax, "gas", o.gas, `€${o.gas}`),
   bar("Heavy fuel oil", o.fuel_oil, scaleMax, o.gas > o.fuel_oil ? "warm" : "", o.gas, `€${o.fuel_oil}`),
   bar("Heating oil", o.heating_oil, scaleMax, o.gas > o.heating_oil ? "warm" : "", o.gas, `€${o.heating_oil}`));
+const hist = D.oil_history;
+const wins = k => hist.filter(r => r.gas > r[k]).length;
+$("longtext").textContent = `In ${wins("fuel_oil")} of ${hist.length} months, heavy fuel oil was cheaper than gas. Heating oil was cheaper in only ${wins("heating_oil")}. Most of these months are from late 2021 to early 2023, and in 2026.`;
+$("withcarbon").textContent = wins("fuel_oil");
+// Without the CO2 charge the fuel oil line is (0.279 - 0.202) x 80 x 0.902 = 5.6 euros lower.
+$("nocarbon").textContent = hist.filter(r => r.gas > r.fuel_oil - 5.56).length;
+(function () {
+  const top = Math.ceil(Math.max(...hist.map(r => Math.max(r.gas, r.fuel_oil, r.heating_oil))) / 50) * 50;
+  const X = i => 52 + i * 593 / (hist.length - 1), Y = v => 270 - v * 250 / top;
+  let s = "";
+  for (let v = 0; v <= top; v += 50)
+    s += `<line x1="52" x2="645" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="46" y="${Y(v)+4}" text-anchor="end" font-size="12" fill="var(--muted)">€${v}</text>`;
+  hist.forEach((r, i) => { if (r.month.endsWith("-01") && (+r.month.slice(0, 4) - 2006) % 4 === 0)
+    s += `<text x="${X(i)}" y="290" text-anchor="middle" font-size="12" fill="var(--muted)">${r.month.slice(0, 4)}</text>`; });
+  for (const [k, color, width] of [["heating_oil", "var(--s1)", 2], ["fuel_oil", "var(--s2)", 2], ["gas", "var(--ink)", 2]])
+    s += `<polyline points="${hist.map((r, i) => `${X(i).toFixed(1)},${Y(r[k]).toFixed(1)}`).join(" ")}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linejoin="round"/>`;
+  $("long").innerHTML = s;
+})();
+const biggestUse = Math.max(...D.switch.flatMap(g => [...g.gas, ...g.oil]));
+for (const g of D.switch) {
+  const h = document.createElement("div"); h.className = "group"; h.textContent = g.who; $("switch").appendChild(h);
+  for (const [fuel, name, cls] of [["gas", "Gas", "gas"], ["oil", "Oil", "est"]])
+    g[fuel].forEach((v, i) => {
+      const b = bar(`${name} ${2021 + i}`, v, biggestUse, cls, 0, v.toFixed(1));
+      b.querySelector(".mark").remove();
+      $("switch").appendChild(b);
+    });
+}
 function row(body, cells) {
   const tr = document.createElement("tr");
   for (const v of cells) { const td = document.createElement("td"); td.textContent = v; tr.appendChild(td); }
