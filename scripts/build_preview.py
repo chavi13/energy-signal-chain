@@ -1,5 +1,6 @@
 """
-Build the web page: verdict, "what if" sliders, checks and track record.
+Build the web page: verdict, the two Russian gas cases, "what if" sliders,
+checks and track record.
 
     python scripts/build_preview.py
 
@@ -22,10 +23,12 @@ from backtest import backtest
 from load_storage import DB_PATH, REPO_ROOT
 from simulate_winter import Winter
 
-LOW_LINE = 10                        # "low" means below this % on 31 March. PROVISIONAL.
+LOW_LINE = 11                        # about the share of storage held back for emergencies (ENTSOG)
 LNG_STEPS = range(-30, 11, 5)        # % change in shipments
 NORWAY_STEPS = range(-20, 1, 5)      # % change in Norway's gas
-METHOD = "weather, shipments and Norway, extra gas on very cold days"
+COLDER_STEPS = range(-2, 3)          # degrees colder (+) or milder (-), after the forecast
+METHOD = "pipelines also vary, 11% low line"
+CASES = {"replaced": "Russian gas replaced", "lost": "Russian gas not replaced"}
 TEMPLATE = REPO_ROOT / "web" / "template.html"
 WHY = REPO_ROOT / "web" / "why.txt"  # c's explanation, in c's own words
 PAGE = REPO_ROOT / "web" / "preview.html"
@@ -33,18 +36,34 @@ RECORD = REPO_ROOT / "record" / "verdicts.csv"
 CALCULATED = REPO_ROOT / "record" / "calculated_level.csv"
 
 
-def verdict(below: int, total: int) -> str:
-    """One plain sentence, chosen by how many replays end below the low line."""
-    if below == 0:
-        word = "Comfortable so far"
-    elif below <= total / 6:
-        word = "Tight, but usually above the low line"
-    elif below <= total / 2:
-        word = "At real risk"
-    else:
-        word = "Likely to run low"
-    return (f"{word}: {below} of {total} replays of the winter leave Europe's gas stores "
-            f"below {LOW_LINE}% full on 31 March.")
+def likelihood(below: int, total: int) -> str:
+    """The IPCC's (UN climate panel) words for how likely something is.
+
+    Here the "chance" is only the share of our replays.
+    """
+    share = 100 * below / total
+    for limit, word in ((1, "exceptionally unlikely"), (10, "very unlikely")):
+        if share <= limit:
+            return word
+    if share < 33:
+        return "unlikely"
+    if share <= 66:
+        return "about as likely as not"
+    if share < 90:
+        return "likely"
+    return "very likely" if share < 99 else "virtually certain"
+
+
+def counted(s: dict) -> str:
+    return f"{s['low']} of {s['runs']} replays, {100 * s['low'] / s['runs']:.0f}%"
+
+
+def verdict(replaced: dict, lost: dict) -> str:
+    """One plain sentence covering both Russian gas cases."""
+    first = likelihood(replaced["low"], replaced["runs"])
+    second = likelihood(lost["low"], lost["runs"])
+    return (f"Europe ending March below {LOW_LINE}% full is {first} if the banned Russian gas "
+            f"is replaced ({counted(replaced)}), and {second} if none of it is ({counted(lost)}).")
 
 
 def summary(paths: np.ndarray) -> dict:
@@ -55,7 +74,7 @@ def summary(paths: np.ndarray) -> dict:
         "worst": round(float(ends.min()), 1),
         "best": round(float(ends.max()), 1),
         "low": int((ends < LOW_LINE).sum()),
-        "below20": int((ends < 20).sum()),
+        "below30": int((ends < 30).sum()),
         "runs": len(ends),
         # For the chart: lowest, middle and highest replay on each day.
         "path": np.round(np.column_stack(
@@ -102,32 +121,43 @@ def compare_with_real(con, winter: Winter, paths: np.ndarray) -> list:
 def main() -> None:
     with duckdb.connect(str(DB_PATH), read_only=True) as con:
         winter = Winter(con)
-        settings = {f"{lng},{norway}": summary(winter.run(lng / 100, norway / 100))
-                    for lng in LNG_STEPS for norway in NORWAY_STEPS}
+        settings = {
+            f"{lng},{norway},{colder},{case}":
+                summary(winter.run(lng / 100, norway / 100, colder, case == "lost"))
+            for lng in LNG_STEPS for norway in NORWAY_STEPS
+            for colder in COLDER_STEPS for case in CASES}
         check = compare_with_real(con, winter, winter.run())
         tests = backtest(con)
 
-    today = settings["0,0"]
-    entry = {
-        "made_on": dt.date.today().isoformat(),
-        "method": METHOD,
-        "storage_data_to": winter.start.isoformat(),
-        "low_line_pct": LOW_LINE,
-        "verdict": verdict(today["low"], today["runs"]),
-        "middle_pct": today["middle"],
-        "worst_pct": today["worst"],
-        "best_pct": today["best"],
-        "runs_below_line": today["low"],
-        "runs": today["runs"],
-    }
+    today = {case: settings[f"0,0,0,{case}"] for case in CASES}
+    sentence = verdict(today["replaced"], today["lost"])
+    for case, label in CASES.items():
+        s = today[case]
+        entry = {
+            "made_on": dt.date.today().isoformat(),
+            "method": f"{METHOD}, {label}",
+            "storage_data_to": winter.start.isoformat(),
+            "low_line_pct": LOW_LINE,
+            "verdict": f"{likelihood(s['low'], s['runs']).capitalize()}: {counted(s)}, "
+                       f"end below {LOW_LINE}% full on 31 March.",
+            "middle_pct": s["middle"],
+            "worst_pct": s["worst"],
+            "best_pct": s["best"],
+            "runs_below_line": s["low"],
+            "runs": s["runs"],
+        }
+        record = save_verdict(entry)
     calculated = read_csv(CALCULATED)
     why = WHY.read_text().strip()
     data = {
         "low_line": LOW_LINE,
         "dates": [d.isoformat() for d in [winter.start] + winter.days],
         "settings": settings,
-        "record": save_verdict(entry),
-        "today": entry,
+        "record": record,
+        "verdict": sentence,
+        "made_on": entry["made_on"],
+        "storage_data_to": entry["storage_data_to"],
+        "today": {case: {k: v for k, v in s.items() if k != "path"} for case, s in today.items()},
         "check": check,
         "calculated_last": calculated[-1] if calculated else None,
         "tests": tests,
@@ -136,10 +166,14 @@ def main() -> None:
     # "<" is escaped so that no text can break out of the page's script.
     blob = json.dumps(data, separators=(",", ":")).replace("<", "\\u003c")
     PAGE.write_text(TEMPLATE.read_text().replace("__DATA__", blob))
-    print(entry["verdict"])
-    for key in ("0,0", "-10,0", "0,-10", "-20,-10"):
+    print(sentence)
+    for key in ("0,0,0,replaced", "0,0,0,lost", "-10,0,0,replaced", "0,-10,0,replaced",
+                "0,0,1,replaced", "0,0,-1,replaced"):
         s = settings[key]
-        print(f"  shipments,Norway {key}: middle {s['middle']}%, {s['low']}/{s['runs']} below {LOW_LINE}%")
+        print(f"  LNG,Norway,colder,case {key}: {s['worst']} / {s['middle']} / {s['best']}, "
+              f"{s['low']}/{s['runs']} below {LOW_LINE}%")
+    for t in tests:
+        print(f"  test {t['winter']}: said {t['middle']} ({t['worst']} to {t['best']}), was {t['actual']}")
     print(f"Saved {PAGE.relative_to(REPO_ROOT)}")
 
 

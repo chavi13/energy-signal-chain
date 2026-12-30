@@ -9,7 +9,7 @@ The hub, built first, is the European gas balance and a forecast of winter stora
 - **M0 Foundations:** done (Python, DuckDB, repo).
 - **M1 EU gas balance:** storage (AGSI+) plus daily supply and demand (ENTSOG).
   Norway is its own supply line. Demand is worked out as supply minus storage change. Weather (Open-Meteo, CC BY 4.0) explains demand. Each month is checked against Eurostat.
-- **M2 Winter risk engine:** 120 replays (weather, shipments, Norway), tested on five past winters, preview page built. Not public yet.
+- **M2 Winter risk engine:** 120 replays (weather and gas arriving), two cases for the Russian gas ban, tested on five past winters, preview page built. Not public yet.
 
 ## Rebuild everything
 
@@ -60,7 +60,7 @@ python scripts/show.py "SELECT * FROM eu_storage_monthly ORDER BY month DESC LIM
 | `scripts/download_weather_history.py` | Downloads 30 past winters of temperatures |
 | `scripts/download_weather_forecast.py` | Downloads the last few days and the 10-day forecast |
 | `scripts/simulate_winter.py` | Winter estimate: 120 replays to 31 March |
-| `scripts/build_preview.py` | Builds `web/preview.html`: verdict, what-if slider and track record |
+| `scripts/build_preview.py` | Builds `web/preview.html`: verdict, Russian gas cases, what-if sliders and track record |
 | `record/verdicts.csv` | Each verdict as it was made, to be scored later |
 | `scripts/backtest.py` | Tests the method on five past winters |
 | `web/why.txt` | Your explanation, shown on the page |

@@ -8,8 +8,12 @@ We replay the rest of the winter many times. Each day uses the best we have:
   Days that have happened   real temperature, real gas arriving
   Next 10 days or so        forecast temperature
   After that                temperature from the same date in one of 30 past winters
-  Gas arriving, future      recent level, with shipments (LNG) and Norway rising
-                            and falling as they did in one of 4 past winters
+  Gas arriving, future      recent level, with shipments (LNG), Norway and the other
+                            supplies rising and falling as they did in one of
+                            4 past winters (ignoring the Ukraine border)
+
+The EU bans the rest of Russia's shipped gas from 1 January 2027. We run two
+cases: all of it replaced, or none of it (15% fewer shipments).
 
 30 weather winters x 4 arrival winters = 120 replays. Nothing is random, so
 the same data always gives the same answer.
@@ -33,7 +37,10 @@ from download_weather_history import HISTORY_DIR
 from load_storage import DB_PATH, REPO_ROOT
 
 BASE_DAYS = 60                       # "recent level" = average of the last 60 days
-# Winters whose shipment and Norway swings we reuse. 2021/22 is left out: shipments then
+# Russian LNG is about 15% of EU LNG imports (ACER, 2026). The ban starts on this day.
+RUSSIA_SHARE = 0.15
+RUSSIA_BAN = dt.date(2027, 1, 1)
+# Winters whose supply swings we reuse. 2021/22 is left out: shipments then
 # started very low, so its 50% jump would mean more LNG than Europe has ever taken in.
 ARRIVAL_WINTERS = range(2022, 2026)
 CHART_PATH = REPO_ROOT / "charts" / "winter_paths.png"
@@ -89,7 +96,8 @@ def arrivals(con) -> pd.DataFrame:
     """Daily gas arriving, without ENTSOG's newest day, which is still incomplete."""
     table = con.sql(
         """SELECT date, lng_gwh AS lng, norway_gwh AS norway,
-                  other_pipeline_gwh + production_gwh AS rest
+                  other_pipeline_gwh + production_gwh AS rest,
+                  other_pipeline_gwh + production_gwh - ukraine_gwh AS rest_swing
            FROM eu_gas_arrivals ORDER BY date"""
     ).df()
     table["date"] = table["date"].dt.date
@@ -102,17 +110,18 @@ def base_level(flows: pd.DataFrame, start: dt.date) -> pd.Series:
 
 
 def arrival_swings(flows: pd.DataFrame, start: dt.date, days: list, winters) -> tuple:
-    """For each past winter: shipments and Norway, as a multiple of that winter's early level.
+    """For each past winter: shipments, Norway and the rest, as a multiple of that winter's early level.
 
     1.2 means "20% above what was arriving in the 60 days before this date".
     """
-    lng, norway = [], []
+    lng, norway, rest = [], [], []
     for winter in winters:
         early = base_level(flows, dt.date(winter, start.month, start.day))
         same_days = [dt.date(winter + (month_day(d)[0] < 9), *month_day(d)) for d in days]
         lng.append(flows.loc[same_days, "lng"].to_numpy() / early["lng"])
         norway.append(flows.loc[same_days, "norway"].to_numpy() / early["norway"])
-    return np.array(lng), np.array(norway)
+        rest.append(flows.loc[same_days, "rest_swing"].to_numpy() / early["rest_swing"])
+    return np.array(lng), np.array(norway), np.array(rest)
 
 
 class Winter:
@@ -138,35 +147,47 @@ class Winter:
                FROM weather_model"""
         ).fetchall()[0]
 
-        # Gas used: one row per weather winter, one column per day.
+        # Cold: one row per weather winter, one column per day.
         known = known_weather() if use_known else {}
-        hdd = np.array([[known[d][0] if d in known else history[w][month_day(d)] for d in self.days]
-                        for w in self.weather_winters])
-        weekends = np.array([d.weekday() >= 5 for d in self.days])
-        self.used = (base + per_degree * hdd + weekend * weekends
-                     + cold_extra * np.maximum(hdd - cold_above, 0))   # very cold days
+        self.hdd = np.array([[known[d][0] if d in known else history[w][month_day(d)]
+                              for d in self.days] for w in self.weather_winters])
+        self.guessed = np.array([d not in known for d in self.days])
+        self.weekends = np.array([d.weekday() >= 5 for d in self.days])
+        self.rule = (base, per_degree, weekend, cold_extra, cold_above)
 
         # Gas arriving: swings from past winters, replaced by real figures where we have them.
-        self.lng, self.norway = arrival_swings(flows, self.start, self.days, self.arrival_winters)
+        self.lng, self.norway, self.rest = arrival_swings(flows, self.start, self.days, self.arrival_winters)
         self.real = np.array([use_known and d in flows.index for d in self.days])
         self.real_total = np.array(
-            [flows.loc[d].sum() if real else 0.0 for d, real in zip(self.days, self.real)])
+            [flows.loc[d, ["lng", "norway", "rest"]].sum() if real else 0.0 for d, real in zip(self.days, self.real)])
 
         # Where the temperatures come from, for the chart.
         self.sources = [known[d][1] if d in known else "past winters" for d in self.days]
 
-    def run(self, lng_change: float = 0.0, norway_change: float = 0.0) -> np.ndarray:
+    def used(self, colder: float = 0.0) -> np.ndarray:
+        """Gas burned. `colder` degrees are added only to days we are still guessing."""
+        base, per_degree, weekend, cold_extra, cold_above = self.rule
+        hdd = np.maximum(self.hdd + colder * self.guessed, 0)
+        return (base + per_degree * hdd + weekend * self.weekends
+                + cold_extra * np.maximum(hdd - cold_above, 0))     # very cold days
+
+    def run(self, lng_change: float = 0.0, norway_change: float = 0.0,
+            colder: float = 0.0, russia_lost: bool = False) -> np.ndarray:
         """Storage in % full. One row per replay, one column per day (first column = start).
 
-        lng_change = -0.1 means "10% less LNG than the replay would have had",
-        only on days that have not happened yet.
+        lng_change = -0.1 means "10% less LNG than the replay would have had".
+        colder = 1 means "1 degree colder than the past winters, after the forecast".
+        russia_lost = True means none of the banned Russian LNG is replaced.
+        None of these change days that have already happened.
         """
-        supply = (self.base["lng"] * self.lng * (1 + lng_change)
+        banned = np.array([russia_lost and d >= RUSSIA_BAN for d in self.days])
+        lng = self.lng * np.where(banned, 1 - RUSSIA_SHARE, 1.0)
+        supply = (self.base["lng"] * lng * (1 + lng_change)
                   + self.base["norway"] * self.norway * (1 + norway_change)
-                  + self.base["rest"])                      # arrival winters x days
+                  + self.base["rest"] * self.rest)          # arrival winters x days
         supply = np.where(self.real, self.real_total, supply)
         # Every weather winter with every arrival winter.
-        change = (supply[None, :, :] - self.used[:, None, :]) / 1000   # TWh
+        change = (supply[None, :, :] - self.used(colder)[:, None, :]) / 1000   # TWh
         change = change.reshape(-1, len(self.days))
         storage = np.empty((len(change), len(self.days) + 1))
         storage[:, 0] = self.storage_now
@@ -214,11 +235,12 @@ def main() -> None:
         con.sql("CREATE OR REPLACE TABLE winter_ends AS SELECT * FROM ends ORDER BY full_pct")
     draw(winter, paths)
 
-    last = paths[:, -1]
-    print(f"{len(last)} replays. Storage on 31 March:")
-    print(f"  worst  {last.min():.1f}%\n  middle {np.median(last):.1f}%\n  best   {last.max():.1f}%")
-    for level in (20, 10):
-        print(f"  below {level}%: {(last < level).sum()} of {len(last)}")
+    for name, last in (("Russian gas replaced", paths[:, -1]),
+                       ("Russian gas not replaced", winter.run(russia_lost=True)[:, -1])):
+        print(f"{name}: {len(last)} replays. Storage on 31 March:")
+        print(f"  worst  {last.min():.1f}%\n  middle {np.median(last):.1f}%\n  best   {last.max():.1f}%")
+        for level in (30, 11):
+            print(f"  below {level}%: {(last < level).sum()} of {len(last)}")
     print(f"Saved {CHART_PATH.relative_to(REPO_ROOT)}")
 
 

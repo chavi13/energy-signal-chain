@@ -42,6 +42,14 @@ INSERT INTO entsog_norway VALUES
     ('ITP-00126', 'Dornum, Germany'),
     ('ITP-00630', 'North Sea entry, Denmark');
 
+-- The border points with Ukraine and Moldova. Russian gas stopped coming through
+-- Ukraine on 1 January 2025. That was a one-off, so the winter estimate leaves
+-- these points out when it copies how supplies moved in past winters.
+CREATE OR REPLACE TABLE entsog_ukraine (point VARCHAR);
+INSERT INTO entsog_ukraine VALUES
+    ('ITP-00117'), ('ITP-00421'), ('ITP-10006'), ('ITP-10008'), ('ITP-00087'),
+    ('ITP-00299'), ('ITP-00300'), ('ITP-00438'), ('ITP-00154');
+
 -- Gas arriving, for EVERY day ENTSOG has, including days after the last
 -- storage reading. The winter estimate uses these for days already past.
 CREATE OR REPLACE TABLE eu_gas_arrivals AS
@@ -69,6 +77,11 @@ daily AS (
                                   AND point NOT IN (SELECT point FROM entsog_norway)), 0)
           - coalesce(sum(gwh) FILTER (source = 'pipeline' AND direction = 'exit'
                                   AND point NOT IN (SELECT point FROM entsog_norway)), 0) AS other_pipeline_gwh,
+        -- The part of "other pipelines" that crosses the Ukraine or Moldova border.
+        coalesce(sum(gwh) FILTER (source = 'pipeline' AND direction = 'entry'
+                                  AND point IN (SELECT point FROM entsog_ukraine)), 0)
+          - coalesce(sum(gwh) FILTER (source = 'pipeline' AND direction = 'exit'
+                                  AND point IN (SELECT point FROM entsog_ukraine)), 0) AS ukraine_gwh,
         coalesce(sum(gwh) FILTER (source = 'production' AND direction = 'entry'), 0)
           - coalesce(sum(gwh) FILTER (source = 'production' AND direction = 'exit'), 0) AS production_gwh,
         -- Demand: gas leaving to local networks and big users,
