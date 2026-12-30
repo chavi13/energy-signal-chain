@@ -60,7 +60,8 @@ python scripts/show.py "SELECT * FROM eu_storage_monthly ORDER BY month DESC LIM
 | `scripts/download_weather_history.py` | Downloads 30 past winters of temperatures |
 | `scripts/download_weather_forecast.py` | Downloads the last few days and the 10-day forecast |
 | `scripts/simulate_winter.py` | Winter estimate: 120 replays to 31 March |
-| `scripts/build_preview.py` | Builds `web/preview.html`: verdict, Russian gas cases, what-if sliders and track record |
+| `scripts/build_preview.py` | Builds `web/preview.html`, a three-step story: gas left on 31 March, gas price after low winters, when oil is cheaper |
+| `scripts/story.py` | Steps 2 and 3: price history (`story/winters.csv`) and the oil-or-gas price, in euros per MWh |
 | `record/verdicts.csv` | Each verdict as it was made, to be scored later |
 | `scripts/backtest.py` | Tests the method on five past winters |
 | `web/why.txt` | Your explanation, shown on the page |
