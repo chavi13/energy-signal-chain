@@ -65,6 +65,7 @@ python scripts/show.py "SELECT * FROM eu_storage_monthly ORDER BY month DESC LIM
 | `record/verdicts.csv` | Each verdict as it was made, to be scored later |
 | `scripts/backtest.py` | Tests the method on five past winters |
 | `web/why.txt` | Your explanation. Not shown on the private page for now; going public still asks for it |
+| `.github/workflows/daily.yml` | Rebuilds the estimate once a day on GitHub. Publishes nothing; the storage reading does not update |
 | `.github/workflows/publish.yml` | Publishes the page, only when you run it |
 | `scripts/show.py` | Prints the result of any query |
 | `LEARNING_GUIDE.md` | Line-by-line walkthrough, exercises and quiz for M1 |

@@ -119,6 +119,27 @@ def compare_with_real(con, winter: Winter, paths: np.ndarray) -> list:
             for r in read_csv(CALCULATED) if r["date"] in real]
 
 
+def day_by_day(con) -> list:
+    """The last 60 days with a storage reading: what arrived, and what was used (TWh)."""
+    rows = con.sql(
+        """SELECT date, lng_gwh, norway_gwh, other_pipeline_gwh, production_gwh,
+                  storage_change_gwh, implied_demand_gwh
+           FROM eu_gas_balance ORDER BY date DESC LIMIT 60""").fetchall()
+    names = ("lng", "norway", "pipes", "own", "change", "used")
+    return [{"date": r[0].isoformat(), **{n: round(float(v) / 1000, 2) for n, v in zip(names, r[1:])}}
+            for r in reversed(rows)]
+
+
+def against_eurostat(con) -> list:
+    """Our "used" beside Eurostat's, month by month, with the warning from sql/07."""
+    rows = con.sql(
+        """SELECT month, ours_twh, eurostat_twh, gap_pct, usual_gap_pct, warning
+           FROM eu_used_check ORDER BY month DESC LIMIT 12""").fetchall()
+    return [{"month": m, "ours": round(float(o)), "eurostat": round(float(e)),
+             "gap": round(float(g), 1), "usual": None if u is None else round(float(u), 1),
+             "warning": bool(w)} for m, o, e, g, u, w in reversed(rows)]
+
+
 def main() -> None:
     with duckdb.connect(str(DB_PATH), read_only=True) as con:
         winter = Winter(con)
@@ -128,6 +149,8 @@ def main() -> None:
             for lng in LNG_STEPS for norway in NORWAY_STEPS
             for colder in COLDER_STEPS for case in CASES}
         check = compare_with_real(con, winter, winter.run())
+        daily = day_by_day(con)
+        eurostat = against_eurostat(con)
         tests = backtest(con)
         # What was really left on each past 31 March.
         march = [{"year": d.year, "pct": round(float(p), 1)} for d, p in con.sql(
@@ -164,6 +187,8 @@ def main() -> None:
         "today": {case: {**{k: v for k, v in s.items() if k != "path"},
                          "word": likelihood(s["low"], s["runs"])} for case, s in today.items()},
         "check": check,
+        "daily": daily,
+        "eurostat": eurostat,
         "calculated_last": calculated[-1] if calculated else None,
         "tests": tests,
         "march": march,

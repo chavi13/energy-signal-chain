@@ -7,10 +7,10 @@
 <meta name="claude:search" content="A preview page in three steps: how much gas Europe may have left at the end of March 2027, what low storage has done to the gas price, and when oil is cheaper than gas.">
 <style>
 /* Layout: one column. Verdict first, then the what-if, then the record and the small print. */
-:root{--bg:#f4f6f7;--card:#ffffff;--ink:#16222c;--muted:#56646f;--line:#d9e0e5;--accent:#2a78d6;--band:#d6e6f8;--warn:#b0322f;
+:root{--bg:#f4f6f7;--card:#ffffff;--ink:#16222c;--muted:#56646f;--line:#d9e0e5;--accent:#2a78d6;--band:#d6e6f8;--warn:#b0322f;--s1:#257de0;--s2:#f47230;--s3:#00b894;--s4:#f2a600;
 --display:"Bricolage Grotesque",system-ui,sans-serif;--body:"IBM Plex Sans",system-ui,sans-serif}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f151b;--card:#161f27;--ink:#e6ecf1;--muted:#9babb7;--line:#2b3945;--accent:#5b9ee8;--band:#1d334c;--warn:#ef7d79;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#0f151b;--card:#161f27;--ink:#e6ecf1;--muted:#9babb7;--line:#2b3945;--accent:#5b9ee8;--band:#1d334c;--warn:#ef7d79;color-scheme:dark}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f151b;--card:#161f27;--ink:#e6ecf1;--muted:#9babb7;--line:#2b3945;--accent:#5b9ee8;--band:#1d334c;--warn:#ef7d79;--s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f151b;--card:#161f27;--ink:#e6ecf1;--muted:#9babb7;--line:#2b3945;--accent:#5b9ee8;--band:#1d334c;--warn:#ef7d79;--s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;color-scheme:dark}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--body)}
 main{max-width:720px;margin:0 auto;padding:24px 16px 48px;display:flex;flex-direction:column;gap:20px}
 h1{font:700 clamp(22px,4.6vw,30px)/1.25 var(--display);margin:6px 0;text-wrap:balance}
@@ -45,6 +45,11 @@ label{display:block;font-size:14px;margin-top:8px}
 .mark{position:absolute;top:-4px;bottom:-4px;border-left:2px dashed var(--warn)}
 .fill.gas{background:var(--ink)}
 .group{font-weight:600;margin:16px 0 4px}
+.warnbox{border-left:4px solid var(--warn);padding:6px 10px;margin:8px 0;font-size:14px}
+#daytable th,#daytable td{padding:4px 3px;font-size:12px}
+#daytable td:first-child{white-space:nowrap}
+.key{display:flex;flex-wrap:wrap;gap:12px;font-size:13px;margin:6px 0}
+.key i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}
 .pr{display:grid;grid-template-columns:58px 1fr 1fr 86px;align-items:center;font-size:13px;margin:4px 0;column-gap:0}
 .pr .l,.pr .r{position:relative;height:16px}
 .pr .r{border-left:1px solid var(--muted)}
@@ -70,6 +75,8 @@ label{display:block;font-size:14px;margin-top:8px}
   <p>From 1 January 2027 the EU bans the Russian gas that comes by ship: about 15 in every 100 units arriving by ship. The most likely case is that most of it is replaced: gas arriving by ship in Europe and the UK in December is on course for a record, about 30% above last December (<a href="https://oilpricelive.com/news/eu-ban-russian-lng-starts-jan-1-us-gas" target="_blank" rel="noopener">Kpler data, via Oil Price Live</a>). Our likely case, about <span id="likely"></span>% full, assumes all of it is replaced. The worse case, about <span id="worse"></span>%, is that nobody replaces it.</p>
   <div id="bars" class="bars" role="img" aria-label="How full gas storage was on 31 March in past years, and our estimate for 2027"></div>
   <p class="small">Each bar is how full storage was on 31 March. The dashed line is where emergency gas starts.</p>
+  <p class="small">Last real storage reading: <b class="last"></b>. It comes from a file downloaded by hand, so it does not update by itself.</p>
+  <div class="warnbox" id="warn" hidden></div>
   <ul id="cases"></ul>
   <h3>What others expect on 31 March 2027</h3>
   <table>
@@ -108,6 +115,19 @@ label{display:block;font-size:14px;margin-top:8px}
   <p class="small">The dashed line is the gas price. A bar that stops left of the line means that oil was the cheaper fuel.</p>
   <p class="small">Be careful: only some factories and buildings have equipment that can burn oil. In 2022, switching to oil was only a small part of the fall in gas use (<a href="https://iea.org/commentaries/europe-s-energy-crisis-what-factors-drove-the-record-fall-in-natural-gas-demand-in-2022" target="_blank" rel="noopener">IEA</a>). We added 5 euros per MWh for delivering gas, which is a guess, and 80 euros per tonne for the EU's charge on CO2. The cost of installing or restarting oil equipment is left out.</p>
 </section>
+
+<details>
+<summary>Gas day by day</summary>
+<p>The 60 days up to <b class="last"></b>. Each bar is the gas that arrived that day, by where it came from. The line is the gas used, which we <b>calculate</b>: gas arriving, plus gas taken out of storage (or minus gas put in). Nobody measures it directly. Units are TWh a day.</p>
+<div class="key"><span><i style="background:var(--s1)"></i>Ships (LNG)</span><span><i style="background:var(--s2)"></i>Norway pipes</span><span><i style="background:var(--s3)"></i>Other pipes</span><span><i style="background:var(--s4)"></i>Europe's own</span><span><i style="background:var(--ink);height:3px;vertical-align:3px"></i>Used (calculated)</span></div>
+<svg id="daily" viewBox="0 0 660 300" role="img" aria-label="Gas arriving each day by source, with gas used, for the last 60 days"></svg>
+<h3>The last 14 days, in TWh</h3>
+<div class="scroll"><table id="daytable"></table></div>
+<p class="small">*Used is calculated. "Storage change": a minus means gas was taken out. Sources: ENTSOG (arriving), GIE AGSI+ (storage).</p>
+<h3>Our "used" figure against Eurostat's</h3>
+<p>Eurostat publishes its own count of gas used, about two months later. We are usually a few per cent below it. A month is marked <b>unusual</b> if our gap is more than 3 points away from its usual size, or more than 6% in total.</p>
+<div class="scroll"><table id="eurotable"></table></div>
+</details>
 
 <details>
 <summary>How we worked this out</summary>
@@ -155,6 +175,38 @@ const $ = id => document.getElementById(id);
 const nice = s => new Date(s + "T00:00:00").toLocaleDateString("en-GB", {day:"numeric", month:"short", year:"numeric"});
 $("made").textContent = "made " + nice(D.made_on);
 $("upto").textContent = nice(D.storage_data_to);
+document.querySelectorAll(".last").forEach(e => e.textContent = nice(D.storage_data_to));
+const month = m => new Date(m + "-01T00:00:00").toLocaleDateString("en-GB", {month: "short", year: "numeric"});
+const latest = D.eurostat[D.eurostat.length - 1];
+if (latest && latest.warning) {
+  $("warn").hidden = false;
+  $("warn").textContent = `Check: in ${month(latest.month)} our calculated gas use was ${Math.abs(latest.gap)}% ${latest.gap < 0 ? "below" : "above"} Eurostat's figure, which is unusual. Treat the estimate with extra care.`;
+}
+function day(svg) {
+  const days = D.daily, max = Math.ceil(Math.max(...days.map(d => Math.max(d.used, d.lng + d.norway + d.pipes + d.own))) / 5) * 5;
+  const w = 593 / days.length, X = i => 52 + i * w, Y = v => 270 - v * 250 / max;
+  let s = "";
+  for (let v = 0; v <= max; v += 5)
+    s += `<line x1="52" x2="645" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="46" y="${Y(v)+4}" text-anchor="end" font-size="12" fill="var(--muted)">${v}</text>`;
+  days.forEach((d, i) => {
+    let base = 0;
+    [d.lng, d.norway, d.pipes, d.own].forEach((v, k) => {
+      s += `<rect x="${X(i)+1}" y="${Y(base+v)}" width="${w-2}" height="${Math.max(0, Y(base)-Y(base+v)-1)}" fill="var(--s${k+1})"><title>${nice(d.date)}: ${["ships","Norway","other pipes","own"][k]} ${v} TWh</title></rect>`;
+      base += v;
+    });
+    if (i === 0 || d.date.endsWith("-01")) s += `<text x="${X(i)}" y="290" font-size="12" fill="var(--muted)">${new Date(d.date+"T00:00:00").toLocaleDateString("en-GB",{day:"numeric",month:"short"})}</text>`;
+  });
+  s += `<polyline points="${days.map((d, i) => `${X(i)+w/2},${Y(d.used)}`).join(" ")}" fill="none" stroke="var(--ink)" stroke-width="2.5"/>`;
+  svg.innerHTML = s;
+}
+day($("daily"));
+const addRow = (body, cells) => row(body, cells);
+addRow($("daytable"), ["Date", "Used*", "Storage change", "Ships", "Norway", "Other pipes", "Own"]);
+for (const d of D.daily.slice(-14).reverse())
+  addRow($("daytable"), [new Date(d.date+"T00:00:00").toLocaleDateString("en-GB",{day:"numeric",month:"short"}), d.used.toFixed(1), d.change.toFixed(1), d.lng.toFixed(1), d.norway.toFixed(1), d.pipes.toFixed(1), d.own.toFixed(1)]);
+addRow($("eurotable"), ["Month", "Ours (TWh)", "Eurostat (TWh)", "Gap", "Check"]);
+for (const e of [...D.eurostat].reverse())
+  addRow($("eurotable"), [month(e.month), e.ours, e.eurostat, `${e.gap > 0 ? "+" : ""}${e.gap}%`, e.warning ? "⚠ unusual" : "normal"]);
 const inside = D.tests.filter(t => t.worst <= t.actual && t.actual <= t.best).length;
 $("testsum").textContent = `The real result was inside our range in ${inside} of ${D.tests.length} winters.`;
 const lowest = Math.min(...D.march.map(m => m.pct));
