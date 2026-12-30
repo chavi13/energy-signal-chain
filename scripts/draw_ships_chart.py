@@ -10,6 +10,7 @@ that went to each.
 """
 
 import csv
+from datetime import date
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -60,12 +61,22 @@ def chart(rows):
             'Asia paid more for a shipload of US gas, and where US gas went">' + "".join(parts) + "</svg>")
 
 
+def fill(html, name, words):
+    before, rest = html.split(f"<!--{name}-->")
+    return f"{before}<!--{name}-->{words}<!--/{name}-->{rest.split(f'<!--/{name}-->')[1]}"
+
+
 def main():
     with DATA.open() as f:
         rows = list(csv.DictReader(f))
     before, rest = TEMPLATE.read_text().split(START)
     after = rest.split(END)[1]
-    TEMPLATE.write_text(f"{before}{START}\n  {chart(rows)}\n  {END}{after}")
+    html = f"{before}{START}\n  {chart(rows)}\n  {END}{after}"
+    clear = sum(r["clear_winner"] != "close" for r in rows)
+    html = fill(html, "clear", f"{clear} of the {len(rows)}")
+    last = max(r["month"] for r in rows if r["share_to_europe_pct"])
+    html = fill(html, "shipsto", f"{date.fromisoformat(last + '-01'):%B %Y}")
+    TEMPLATE.write_text(html)
     print(f"Drew {len(rows)} months into {TEMPLATE.relative_to(ROOT)}")
 
 

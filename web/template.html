@@ -148,8 +148,8 @@ label{display:block;font-size:14px;margin-top:8px}
   </tbody></table></div>
   <p><b>Why didn&#8217;t more ships go to Asia in March 2026?</b> Asia&#8217;s price jumped, but so did the cost of hiring ships. At the peak, the long way to Asia was no longer worth it, and few ships could use the Panama shortcut. Over the next two months, more US gas went to Asia.</p>
   <p class="small">The &#8220;not worth it&#8221; result is our own sum, with March&#8217;s average gas prices. We cannot tell how much each reason mattered. More: <a href="https://timera-energy.com/blog/the-conflict-in-iran-drives-lng-charter-rate-volatility/" target="_blank" rel="noopener">ship hire in March 2026</a> (Timera Energy), <a href="https://cyprusshippingnews.com/2026/05/05/us-lng-arbitrage-to-asia-open-via-panama-canal-laden-flows-limited/" target="_blank" rel="noopener">the Panama Canal limit</a> (Cyprus Shipping News).</p>
-  <p class="small">Be careful: only 5 of the 44 months had a clear winner. &#8220;Clear&#8221; means the same side won with ship hire anywhere up to $150,000 a day. Hire can go higher for a short time, as in March 2026. In the rest, it depended on the daily cost of hiring the ship or the route it took. There is no free daily record of ship hire, so we tried low to high costs. Port and canal charges are left out.</p>
-  <p class="small">Sources: Europe's price for gas by ship, <a href="https://aegis.acer.europa.eu/terminal/price_assessments" target="_blank" rel="noopener">ACER</a> (the EU's energy regulator). Gas prices: International Monetary Fund, <a href="https://www.imf.org/en/research/commodity-prices" target="_blank" rel="noopener">Primary Commodity Prices</a>. Where ships went: <a href="https://www.eia.gov/dnav/ng/ng_move_expc_s1_m.htm" target="_blank" rel="noopener">US EIA</a>, to September 2026. The comparison is our own calculation.</p>
+  <p class="small">Be careful: only <!--clear-->5 of the 44<!--/clear--> months had a clear winner. &#8220;Clear&#8221; means the same side won with ship hire anywhere up to $150,000 a day. Hire can go higher for a short time, as in March 2026. In the rest, it depended on the daily cost of hiring the ship or the route it took. There is no free daily record of ship hire, so we tried low to high costs. Port and canal charges are left out.</p>
+  <p class="small">Sources: Europe's price for gas by ship, <a href="https://aegis.acer.europa.eu/terminal/price_assessments" target="_blank" rel="noopener">ACER</a> (the EU's energy regulator). Gas prices: International Monetary Fund, <a href="https://www.imf.org/en/research/commodity-prices" target="_blank" rel="noopener">Primary Commodity Prices</a>. Where ships went: <a href="https://www.eia.gov/dnav/ng/ng_move_expc_s1_m.htm" target="_blank" rel="noopener">US EIA</a>, to <!--shipsto-->September 2026<!--/shipsto-->. The comparison is our own calculation.</p>
 </section>
 
 <section>
@@ -168,9 +168,9 @@ label{display:block;font-size:14px;margin-top:8px}
 
 <section>
   <h2>4. When is oil cheaper than gas?</h2>
-  <p><b>Heavy fuel oil often wins when gas is dear, as it is now. Heating oil rarely does.</b></p>
+  <p><b>Heavy fuel oil often wins when gas is dear<span class="nov">, as it is now</span>. Heating oil rarely does.</b></p>
   <p id="oiltext"></p>
-  <p>Gas has got cheaper since November. By late December it was lower, but still high enough that heavy fuel oil stayed cheaper (<a href="https://oilprice.com/Latest-Energy-News/World-News/European-Gas-Prices-Near-Four-Month-Low-as-Stock-Draws-Slow.html" target="_blank" rel="noopener">Oilprice.com</a>).</p>
+  <p class="nov">Gas has got cheaper since November. By late December it was lower, but still high enough that heavy fuel oil stayed cheaper (<a href="https://oilprice.com/Latest-Energy-News/World-News/European-Gas-Prices-Near-Four-Month-Low-as-Stock-Draws-Slow.html" target="_blank" rel="noopener">Oilprice.com</a>).</p>
   <div id="oil" class="bars" role="img" aria-label="Gas price compared with the price at which each oil becomes cheaper"></div>
   <p class="small">The dashed line is the gas price. A bar that stops left of the line means that oil was the cheaper fuel.</p>
   <p class="small">We added 5 euros per MWh for delivering gas, which is a guess, and 80 euros per tonne for the EU's charge on CO2.</p>
@@ -376,8 +376,8 @@ D.notes.forEach((n, i) => {
     $("oldnotes").append(h, text, by); $("oldnotes").hidden = false;
   }
 });
-// The note about late December only holds while November is the latest price month.
-$("pricenote").hidden = D.oil.month !== "November 2026";
+// What is written about late December only holds while November is the latest price month.
+for (const e of [$("pricenote"), ...document.querySelectorAll(".nov")]) e.hidden = D.oil.month !== "November 2026";
 $("worse").textContent = Math.round(D.today.lost.middle);
 $("ours").textContent = `about ${Math.round(D.today.replaced.middle)}%, or ${Math.round(D.today.lost.middle)}% if nothing is replaced`;
 for (const [key, name] of [["replaced", "Main case (other countries fill the gap)"], ["lost", "Worse case (nobody fills the gap)"]]) {

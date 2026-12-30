@@ -10,6 +10,7 @@ Step 4 shows US dollars per barrel of oil.
 """
 
 import csv
+import datetime as dt
 
 from load_storage import REPO_ROOT
 
@@ -19,13 +20,17 @@ from load_storage import REPO_ROOT
 WINTERS = REPO_ROOT / "story" / "winters.csv"
 MWH_PER_MMBTU = 0.293071
 
-# Gas and oil must be from the same month: November 2026.
-MONTH = "November 2026"
-GAS_USD_PER_MMBTU = 28.37            # World Bank Pink Sheet
-USD_PER_EUR = 1.1064                 # Eurostat
-# EU average without taxes, from the EU Weekly Oil Bulletin.
-HEATING_OIL_EUR_PER_1000L = 1161.53   # average of 5 Mondays, 2 to 30 November
-FUEL_OIL_EUR_PER_TONNE = 699.84       # same five weeks; 1% sulphur or less
+# Gas and oil must be from the same month: the newest one in story/oil_history.csv
+# (World Bank Pink Sheet gas price, Eurostat exchange rate, and the EU Weekly Oil
+# Bulletin's EU average without taxes). scripts/download_monthly.py adds months.
+OIL_HISTORY = REPO_ROOT / "story" / "oil_history.csv"
+with OIL_HISTORY.open() as f:
+    _NEWEST = list(csv.DictReader(f))[-1]
+MONTH = f"{dt.date.fromisoformat(_NEWEST['month'] + '-01'):%B %Y}"
+GAS_USD_PER_MMBTU = float(_NEWEST["gas_usd_mmbtu"])
+USD_PER_EUR = float(_NEWEST["usd_per_eur"])
+HEATING_OIL_EUR_PER_1000L = float(_NEWEST["heating_oil_eur_1000l"])
+FUEL_OIL_EUR_PER_TONNE = float(_NEWEST["fuel_oil_eur_t"])
 
 # Energy inside each fuel (net), IPCC 2006: heating oil 43.0 GJ/t at about 0.835 kg
 # per litre; heavy fuel oil 40.4 GJ/t. Tonnes of CO2 per MWh: also IPCC 2006.
@@ -81,16 +86,12 @@ def breakeven(oil_eur_per_mwh: float, oil_co2: float) -> float:
     return (oil_eur_per_mwh + carbon) * NET_PER_GROSS - GAS_DELIVERY_EUR
 
 
-# Step 3, the long view. One row per month from 2005: World Bank European gas
-# price, the monthly average of the EU Weekly Oil Bulletin (EU average without
-# taxes) and Eurostat's exchange rate.
-OIL_HISTORY = REPO_ROOT / "story" / "oil_history.csv"
-
+# Step 3, the long view: every month in story/oil_history.csv, from 2005.
 
 def oil_history() -> list:
     """Gas price and the two "oil is cheaper above this" prices, month by month.
 
-    Every month uses the same CO2 charge and delivery guess as November 2026.
+    Every month uses the same CO2 charge and delivery guess as the newest one.
     """
     with OIL_HISTORY.open() as f:
         return [{

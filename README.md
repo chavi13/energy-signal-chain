@@ -62,12 +62,13 @@ python scripts/show.py "SELECT * FROM eu_storage_monthly ORDER BY month DESC LIM
 | `scripts/simulate_winter.py` | Winter estimate: 120 replays to 31 March |
 | `scripts/build_preview.py` | Builds `web/preview.html`, a summary table, then a five-step story: gas left on 31 March, where gas ships go, gas price after low winters, when oil is cheaper, what expensive gas does to refineries |
 | `scripts/signals.py` | The rule for each of the five steps: Alert, Watch or Calm, shown in the table at the top of the page |
+| `scripts/download_monthly.py` | Fetches each new month of gas and oil prices, exchange rate, ship prices and US exports. A source that fails keeps the saved months |
 | `scripts/story.py` | Steps 2 to 4: price history (`story/winters.csv`), the oil-or-gas price in euros per MWh, and the refinery gas bill in US dollars per barrel |
 | `record/verdicts.csv` | Each verdict as it was made, to be scored later |
 | `record/published_readings.csv` | Storage readings seen in the news, to check our calculated level. Typed in by hand |
 | `scripts/backtest.py` | Tests the method on five past winters |
 | `web/why.txt` | Your explanation. Not shown on the private page for now; going public still asks for it |
-| `.github/workflows/daily.yml` | Rebuilds the page once a day and after page changes, and saves it with the track record on the `daily-data` branch. A scheduled Claude task copies it to the claude.ai page. The storage reading does not update |
+| `.github/workflows/daily.yml` | Fetches new monthly figures, rebuilds the page once a day and after page changes, and saves it with the track record on the `daily-data` branch. A scheduled Claude task copies it to the claude.ai page. The refinery figures and news quotes are typed by hand |
 | `scripts/add_note.py` | Adds the weekly AI note (`story/notes.json`), with every number filled in from the page |
 | `.github/workflows/publish.yml` | Publishes the page, only when you run it |
 | `scripts/show.py` | Prints the result of any query |
