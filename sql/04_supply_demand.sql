@@ -42,7 +42,9 @@ INSERT INTO entsog_norway VALUES
     ('ITP-00126', 'Dornum, Germany'),
     ('ITP-00630', 'North Sea entry, Denmark');
 
-CREATE OR REPLACE TABLE eu_gas_balance AS
+-- Gas arriving, for EVERY day ENTSOG has, including days after the last
+-- storage reading. The winter estimate uses these for days already past.
+CREATE OR REPLACE TABLE eu_gas_arrivals AS
 WITH counted AS (
     -- ANTI JOIN = keep only rows that do NOT match the duplicates list.
     SELECT f.*
@@ -81,6 +83,10 @@ daily AS (
     FROM counted
     GROUP BY date
 )
+SELECT * FROM daily ORDER BY date;
+
+-- The balance itself: arrivals next to storage (AGSI+, from 01).
+CREATE OR REPLACE TABLE eu_gas_balance AS
 SELECT
     d.date,
     s.gas_year,
@@ -96,6 +102,6 @@ SELECT
     d.entsog_storage_change_gwh,
     -- Two independent sources for the same thing: how far apart are they?
     d.entsog_storage_change_gwh - s.net_flow_gwh                        AS storage_mismatch_gwh
-FROM daily AS d
+FROM eu_gas_arrivals AS d
 JOIN eu_storage_balance AS s ON s.date = d.date   -- AGSI+ storage (from 01)
 ORDER BY d.date;

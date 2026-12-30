@@ -9,7 +9,7 @@ The hub, built first, is the European gas balance and a forecast of winter stora
 - **M0 Foundations:** done (Python, DuckDB, repo).
 - **M1 EU gas balance:** storage (AGSI+) plus daily supply and demand (ENTSOG).
   Norway is its own supply line. Demand is worked out as supply minus storage change. Weather (Open-Meteo, CC BY 4.0) explains demand. Each month is checked against Eurostat.
-- **M2 Winter risk engine:** stage 1 of 4 done (weather luck: the winters of 1996/97 to 2025/26 replayed).
+- **M2 Winter risk engine:** 120 replays (weather, shipments, Norway), tested on five past winters, preview page built. Not public yet.
 
 ## Rebuild everything
 
@@ -59,9 +59,12 @@ python scripts/show.py "SELECT * FROM eu_storage_monthly ORDER BY month DESC LIM
 | `scripts/build_m1.py` | Runs all of the above in order, then the checks |
 | `scripts/download_weather_history.py` | Downloads 30 past winters of temperatures |
 | `scripts/download_weather_forecast.py` | Downloads the last few days and the 10-day forecast |
-| `scripts/simulate_winter.py` | M2 stage 1: storage on 31 March (real weather, then forecast, then past winters) |
+| `scripts/simulate_winter.py` | Winter estimate: 120 replays to 31 March |
 | `scripts/build_preview.py` | Builds `web/preview.html`: verdict, what-if slider and track record |
 | `record/verdicts.csv` | Each verdict as it was made, to be scored later |
+| `scripts/backtest.py` | Tests the method on five past winters |
+| `web/why.txt` | Your explanation, shown on the page |
+| `.github/workflows/publish.yml` | Publishes the page, only when you run it |
 | `scripts/show.py` | Prints the result of any query |
 | `LEARNING_GUIDE.md` | Line-by-line walkthrough, exercises and quiz for M1 |
 

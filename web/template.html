@@ -36,38 +36,57 @@ ul{padding-left:20px;margin:0}
 <body>
 <main>
 <header>
-  <div class="small">Europe's gas this winter · private preview · <span id="made"></span></div>
+  <div class="small">Europe's gas this winter · <span id="made"></span></div>
   <h1 id="verdict"></h1>
-  <p class="small">This is an early estimate, not a forecast. Gas storage readings stop at <b id="upto"></b>, and the gas arriving after that is assumed. The 10% "low line" is provisional.</p>
+  <p class="small">This is an early estimate, not a forecast. Gas storage readings stop at <b id="upto"></b>, so the level after that is calculated. The 10% "low line" is provisional.</p>
 </header>
 
 <section>
-  <h2>What if more or less gas arrives?</h2>
-  <label for="change" id="label"></label>
-  <input type="range" id="change" min="-15" max="10" step="1" value="0">
-  <div class="ticks"><span>15% less</span><span>0 = as lately</span><span>10% more</span></div>
+  <h2>What if less or more gas arrives?</h2>
+  <label for="lng" id="lnglabel"></label>
+  <input type="range" id="lng" min="-30" max="10" step="5" value="0">
+  <label for="norway" id="nolabel"></label>
+  <input type="range" id="norway" min="-20" max="0" step="5" value="0">
   <div class="stats" aria-live="polite">
-    <div class="stat"><b id="middle"></b>full on 31 March in a middle winter<div class="small" id="range"></div></div>
+    <div class="stat"><b id="middle"></b>full on 31 March in the middle replay<div class="small" id="range"></div></div>
     <div class="stat low"><b id="low"></b><span id="lowtext"></span><div class="small" id="b20"></div></div>
   </div>
   <svg id="chart" viewBox="0 0 660 300" role="img" aria-label="How full the gas stores are from December to March"></svg>
-  <p class="small">Blue line: the middle winter. Shaded area: from the worst to the best of the 30. Dashed line: the low line.</p>
+  <p class="small">Blue line: the middle replay. Shaded area: from the worst to the best. Dashed line: the low line.</p>
+</section>
+
+<section>
+  <h2>Why this, and what we think</h2>
+  <p id="why"></p>
+</section>
+
+<section>
+  <h2>Our calculation against real readings</h2>
+  <p id="checktext"></p>
+  <div class="scroll"><table id="checktable"></table></div>
+</section>
+
+<section>
+  <h2>Would it have been right before?</h2>
+  <p>We stood on 11 December in five past winters, hid what came after, and ran the same method. How full the stores were on 31 March:</p>
+  <div class="scroll"><table><thead><tr><th>Winter</th><th>We would have said</th><th>Range</th><th>Really happened</th></tr></thead><tbody id="tests"></tbody></table></div>
+  <p class="small" style="margin-top:8px">All five real results were inside our range. 2021/22 was the big miss: gas prices soared and Europe used gas very differently then. In 2025/26 our weather rule guessed too little gas use, and we do not yet know why. The weather rule learned partly from these winters, so this test is kinder than real life.</p>
 </section>
 
 <section>
   <h2>Track record</h2>
   <p>Each verdict is saved as it was made, so it can be checked against what really happens. None can be scored before 31 March.</p>
-  <div class="scroll"><table><thead><tr><th>Made on</th><th>Verdict</th><th>Middle winter</th><th>Result</th></tr></thead><tbody id="record"></tbody></table></div>
+  <div class="scroll"><table><thead><tr><th>Made on</th><th>Verdict</th><th>Middle</th><th>Result</th></tr></thead><tbody id="record"></tbody></table></div>
 </section>
 
 <section>
   <h2>What this assumes</h2>
   <ul>
-    <li>Gas keeps arriving at the average of the 60 days to the last storage reading, unless you move the slider. The slider changes only days that have not happened yet.</li>
-    <li>Weather is real for days that have happened, then a forecast for about 10 days, then the same dates in each of 30 past winters.</li>
+    <li>The winter is replayed 120 times: the weather of 30 past winters, each paired with how shipments and Norway's gas rose and fell in 4 past winters.</li>
+    <li>Days that have happened use the real temperature and the real gas arriving. About the next 10 days use a weather forecast.</li>
+    <li>Other pipelines and Europe's own production stay at their recent level.</li>
     <li>Gas use is calculated from temperature. Prices, wind power and factory shutdowns are left out.</li>
     <li>"Low" means below <span class="line"></span>% full. This line is provisional and has not been chosen yet.</li>
-    <li>An earlier version of this method, tried on the last four winters, ended 2 to 10 points higher than what really happened. The true risk may be greater than shown.</li>
   </ul>
   <p class="small" style="margin-top:10px">Sources: Gas Infrastructure Europe (GIE) AGSI+ for storage, ENTSOG for gas flows, Open-Meteo.com (CC BY 4.0) for weather.</p>
 </section>
@@ -80,12 +99,21 @@ $("verdict").textContent = D.today.verdict;
 $("made").textContent = "made " + nice(D.today.made_on);
 $("upto").textContent = nice(D.today.storage_data_to);
 document.querySelectorAll(".line").forEach(e => e.textContent = D.low_line);
-for (const r of D.record) {
+function row(body, cells) {
   const tr = document.createElement("tr");
-  for (const v of [nice(r.made_on), r.verdict, r.middle_pct + "%", "Not known yet"]) {
-    const td = document.createElement("td"); td.textContent = v; tr.appendChild(td);
-  }
-  $("record").appendChild(tr);
+  for (const v of cells) { const td = document.createElement("td"); td.textContent = v; tr.appendChild(td); }
+  body.appendChild(tr);
+}
+for (const r of D.record) row($("record"), [nice(r.made_on), r.method + ": " + r.verdict, r.middle_pct + "%", "Not known yet"]);
+for (const t of D.tests) row($("tests"), [t.winter, t.middle + "%", t.worst + " to " + t.best + "%", t.actual + "%"]);
+$("why").textContent = D.why || "This part is yours to write. It is empty until you do.";
+if (D.check.length) {
+  const last = D.check[D.check.length - 1], gap = (last.calculated - last.real).toFixed(1);
+  $("checktext").textContent = `On ${nice(last.date)} we calculated ${last.calculated}% and the real reading was ${last.real}%. Difference: ${gap} points.`;
+  row($("checktable"), ["Date", "We calculated", "Real reading"]);
+  for (const c of D.check.filter((_, i) => i % 5 === 0 || i === D.check.length - 1)) row($("checktable"), [nice(c.date), c.calculated + "%", c.real + "%"]);
+} else if (D.calculated_last) {
+  $("checktext").textContent = `Waiting for newer storage readings. We calculated ${D.calculated_last.calculated_pct}% full on ${nice(D.calculated_last.date)}. That number is saved and will be compared with the real one.`;
 }
 const n = D.dates.length, x = i => 52 + i * 593 / (n - 1), y = v => 270 - v * 250 / 70;
 function chart(path) {
@@ -100,18 +128,20 @@ function chart(path) {
   s += `<polyline points="${line(1).join(" ")}" fill="none" stroke="var(--accent)" stroke-width="2.5"/>`;
   $("chart").innerHTML = s;
 }
+function words(v, what) { return v === 0 ? `${what}: no change` : `${what}: ${Math.abs(v)}% ${v < 0 ? "less" : "more"}, every day from now to 31 March`; }
 function show() {
-  const c = +$("change").value, s = D.settings[c];
-  $("label").textContent = c === 0 ? "Gas arriving: the same as lately" : `Gas arriving: ${Math.abs(c)}% ${c < 0 ? "less" : "more"} than lately, every day from now to 31 March`;
+  const a = +$("lng").value, b = +$("norway").value, s = D.settings[a + "," + b];
+  $("lnglabel").textContent = words(a, "Gas shipped by sea (LNG)");
+  $("nolabel").textContent = words(b, "Gas piped from Norway");
   $("middle").textContent = s.middle + "%";
-  $("range").textContent = `Worst winter ${s.worst}%, best ${s.best}%`;
-  $("low").textContent = `${s.low} of ${s.winters}`;
-  $("lowtext").textContent = `winters end below ${D.low_line}% full`;
-  $("b20").textContent = `${s.below20} of ${s.winters} end below 20%`;
+  $("range").textContent = `Worst ${s.worst}%, best ${s.best}%`;
+  $("low").textContent = `${s.low} of ${s.runs}`;
+  $("lowtext").textContent = `replays end below ${D.low_line}% full`;
+  $("b20").textContent = `${s.below20} of ${s.runs} end below 20%`;
   chart(s.path);
 }
-$("change").addEventListener("input", () => { window.claude?.hot?.snapshot(() => ({c: $("change").value})); show(); });
-const start = d => { if (d && d.c !== undefined) $("change").value = d.c; show(); };
+for (const id of ["lng", "norway"]) $(id).addEventListener("input", () => { window.claude?.hot?.snapshot(() => ({a: $("lng").value, b: $("norway").value})); show(); });
+const start = d => { if (d && d.a !== undefined) { $("lng").value = d.a; $("norway").value = d.b; } show(); };
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
 </script>
 </body>

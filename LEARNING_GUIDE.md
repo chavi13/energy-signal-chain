@@ -454,6 +454,18 @@ weather?) The result figures below were made before this change.
 (5% less gas arriving). Guess how many points the middle winter falls, then run
 `python scripts/simulate_winter.py`. Answer: about 5 points (14% to 9%). Delete the line afterwards.
 
+## 8f. Shipments and Norway, and testing the method
+
+**120 replays.** Each of 30 past winters' weather is paired with how shipments (LNG) and Norway's
+gas rose and fell in each of 4 past winters (2022/23 to 2025/26). Days that have happened use the
+real figures. Code: `scripts/simulate_winter.py`.
+
+**Testing.** `scripts/backtest.py` stands on 11 December in five past winters, hides what came
+after, and compares the replay with what really happened. It also splits the miss into: gas
+arriving, the weather rule's gas use, and changes in storage records.
+
+This replaces the "14% middle" result in 8e, which used weather only.
+
 ## 9. Change-it-yourself exercises
 
 Do each in your project folder, rerun `python scripts/build_m1.py`, and check with `scripts/show.py`.
