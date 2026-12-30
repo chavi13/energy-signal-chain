@@ -22,6 +22,7 @@ import numpy as np
 from backtest import backtest
 from load_storage import DB_PATH, REPO_ROOT
 from simulate_winter import Winter
+from story import oil_switch, winters
 
 LOW_LINE = 11                        # about the share of storage held back for emergencies (ENTSOG)
 LNG_STEPS = range(-30, 11, 5)        # % change in shipments
@@ -128,6 +129,10 @@ def main() -> None:
             for colder in COLDER_STEPS for case in CASES}
         check = compare_with_real(con, winter, winter.run())
         tests = backtest(con)
+        # What was really left on each past 31 March.
+        march = [{"year": d.year, "pct": round(float(p), 1)} for d, p in con.sql(
+            "SELECT date, full_pct FROM eu_storage WHERE month(date) = 3 AND day(date) = 31 "
+            "ORDER BY date").fetchall()]
 
     today = {case: settings[f"0,0,0,{case}"] for case in CASES}
     sentence = verdict(today["replaced"], today["lost"])
@@ -161,6 +166,9 @@ def main() -> None:
         "check": check,
         "calculated_last": calculated[-1] if calculated else None,
         "tests": tests,
+        "march": march,
+        "prices": winters(),
+        "oil": oil_switch(),
         "why": "" if why.startswith("TO WRITE") else why,
     }
     # "<" is escaped so that no text can break out of the page's script.
