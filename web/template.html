@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Europe's winter gas</title>
-<meta name="claude:search" content="A preview page in three steps: how much gas Europe may have left at the end of March 2027, what low storage has done to the gas price, and when oil is cheaper than gas.">
+<meta name="claude:search" content="A preview page in four steps: how much gas Europe may have left at the end of March 2027, what low storage has done to the gas price, when oil is cheaper than gas, and what expensive gas does to Europe's refineries.">
 <style>
 /* Layout: one column. Verdict first, then the what-if, then the record and the small print. */
 :root{--bg:#f4f6f7;--card:#ffffff;--ink:#16222c;--muted:#56646f;--line:#d9e0e5;--accent:#2a78d6;--band:#d6e6f8;--warn:#b0322f;--s1:#257de0;--s2:#f47230;--s3:#00b894;--s4:#f2a600;
@@ -124,6 +124,19 @@ label{display:block;font-size:14px;margin-top:8px}
   <p class="small">Be careful: only some factories and buildings have equipment that can burn oil. In 2022, switching to oil was only a small part of the fall in gas use (<a href="https://iea.org/commentaries/europe-s-energy-crisis-what-factors-drove-the-record-fall-in-natural-gas-demand-in-2022" target="_blank" rel="noopener">IEA</a>). We added 5 euros per MWh for delivering gas, which is a guess, and 80 euros per tonne for the EU's charge on CO2. The cost of installing or restarting oil equipment is left out.</p>
 </section>
 
+<section>
+  <h2>4. Does expensive gas hurt Europe's refineries?</h2>
+  <p><b>Expensive gas raises a refinery's costs. Whether the refinery ends up worse off depends on how much it earns from its fuels.</b></p>
+  <p>A refinery turns crude oil into fuels such as petrol and diesel, and burns gas to do it. Gas cost about 2.5 times as much in 2022 as in 2021. Here is what happened for each barrel of oil, in US dollars.</p>
+  <div class="key"><span><i style="background:var(--s1)"></i>Left after paying for gas</span><span><i style="background:var(--s2)"></i>Gas bill (our estimate)</span></div>
+  <div id="refinery"></div>
+  <p class="small">The whole bar is what was left before paying for gas. 2026 means January to September. Figures are rounded.</p>
+  <p>From 2021 to 2022 the gas bill went up by almost $4 a barrel. That hurt. But refineries still ended up with more money, because petrol and diesel prices rose even more. EU refineries also burned 43% less gas than in 2021, and used oil and other fuels instead.</p>
+  <p>If gas had gone up that much in 2021, the $1.40 left would have turned into a loss of more than $2. That is our own sum, not something that happened.</p>
+  <p>In 2026 the gas bill is about the same as in 2021. In 2021 it took more than half of the money. In 2026 it took only about a tenth.</p>
+  <p class="small">Be careful: the gas bill is our estimate, and the 2022 bill is probably too high because refineries used less gas that year. The money left over is based on one company, <a href="https://totalenergies.com/investors/main-indicators" target="_blank" rel="noopener">TotalEnergies</a>, which changed how it measures this in 2023. Gas prices: <a href="https://www.worldbank.org/en/research/commodity-markets" target="_blank" rel="noopener">World Bank</a>. Gas burned: <a href="https://ec.europa.eu/eurostat/databrowser/view/nrg_bal_c" target="_blank" rel="noopener">Eurostat</a>.</p>
+</section>
+
 <details>
 <summary>Gas day by day</summary>
 <p>The 60 days up to <b class="last"></b>. Each bar is the gas that arrived that day, by where it came from. The line is the gas used, which we <b>calculate</b>: gas arriving, plus gas taken out of storage (or minus gas put in). Nobody measures it directly. Units are TWh a day.</p>
@@ -218,6 +231,20 @@ for (const d of D.daily.slice(-14).reverse())
 addRow($("eurotable"), ["Month", "Ours (TWh)", "Eurostat (TWh)", "Gap", "Check"]);
 for (const e of [...D.eurostat].reverse())
   addRow($("eurotable"), [month(e.month), e.ours, e.eurostat, `${e.gap > 0 ? "+" : ""}${e.gap}%`, e.warning ? "⚠ unusual" : "normal"]);
+const usd = v => "$" + (v < 5 ? v.toFixed(2) : Math.round(v));
+const most = Math.max(...D.refinery.map(r => r.left + r.gas));
+for (const r of D.refinery) {
+  const text = document.createElement("div"), line = document.createElement("div");
+  text.style.cssText = "font-size:13px;margin-top:10px";
+  text.textContent = `${r.year === "2026" ? "2026 so far" : r.year}: ${usd(r.left + r.gas)} before gas, minus ${usd(r.gas)} gas, leaves ${usd(r.left)}`;
+  line.style.cssText = "display:flex;gap:2px;height:18px;margin-top:3px";
+  for (const [value, color] of [[r.left, "var(--s1)"], [r.gas, "var(--s2)"]]) {
+    const part = document.createElement("span");
+    part.style.cssText = `width:${100 * value / most}%;background:${color}`;
+    line.appendChild(part);
+  }
+  $("refinery").append(text, line);
+}
 const inside = D.tests.filter(t => t.worst <= t.actual && t.actual <= t.best).length;
 $("testsum").textContent = `The real result was inside our range in ${inside} of ${D.tests.length} winters. The range is very wide, so this says little on its own.`;
 $("twh").textContent = Math.round(D.today.replaced.middle * D.capacity / 100);

@@ -24,7 +24,7 @@ from backtest import backtest
 from download_weather_forecast import FORECAST_FILE
 from load_storage import DB_PATH, REPO_ROOT
 from simulate_winter import Winter, known_weather
-from story import oil_switch, winters
+from story import oil_switch, refinery, winters
 
 LOW_LINE = 11                        # about the share of storage held back for emergencies (ENTSOG)
 LNG_STEPS = range(-30, 11, 5)        # % change in shipments
@@ -218,6 +218,7 @@ def main() -> None:
         "march": march,
         "prices": winters(),
         "oil": oil_switch(),
+        "refinery": refinery(),
         "why": "" if why.startswith("TO WRITE") else why,
     }
     # "<" is escaped so that no text can break out of the page's script.
