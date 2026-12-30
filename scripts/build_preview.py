@@ -1,11 +1,14 @@
 """
-Build the preview web page: a verdict, a "what if" slider and a track record.
+Build the web page: verdict, "what if" sliders, checks and track record.
 
     python scripts/build_preview.py
 
-Runs the winter estimate once for every slider setting, saves today's
-verdict in record/verdicts.csv, and writes web/preview.html from
-web/template.html. Needs the same files as simulate_winter.py.
+Writes web/preview.html from web/template.html. Also keeps two records that
+are never rewritten after the fact:
+  record/verdicts.csv          each day's verdict, as it was made
+  record/calculated_level.csv  the storage level we calculated for days with no
+                               reading yet, to compare with the real one later
+Put a newer AGSI+ file in data/raw/ and rebuild: the comparison fills itself in.
 """
 
 import csv
@@ -13,19 +16,25 @@ import datetime as dt
 import json
 
 import duckdb
+import numpy as np
 
+from backtest import backtest
 from load_storage import DB_PATH, REPO_ROOT
-from simulate_winter import finishes, known_days, simulate
+from simulate_winter import Winter
 
-LOW_LINE = 10          # "low" means below this % on 31 March. PROVISIONAL: c to choose.
-SLIDER = range(-15, 11)  # % change in gas arriving
+LOW_LINE = 10                        # "low" means below this % on 31 March. PROVISIONAL.
+LNG_STEPS = range(-30, 11, 5)        # % change in shipments
+NORWAY_STEPS = range(-20, 1, 5)      # % change in Norway's gas
+METHOD = "weather, shipments and Norway"
 TEMPLATE = REPO_ROOT / "web" / "template.html"
+WHY = REPO_ROOT / "web" / "why.txt"  # c's explanation, in c's own words
 PAGE = REPO_ROOT / "web" / "preview.html"
 RECORD = REPO_ROOT / "record" / "verdicts.csv"
+CALCULATED = REPO_ROOT / "record" / "calculated_level.csv"
 
 
 def verdict(below: int, total: int) -> str:
-    """One plain sentence, chosen by how many past winters end below the low line."""
+    """One plain sentence, chosen by how many replays end below the low line."""
     if below == 0:
         word = "Comfortable so far"
     elif below <= total / 6:
@@ -34,72 +43,103 @@ def verdict(below: int, total: int) -> str:
         word = "At real risk"
     else:
         word = "Likely to run low"
-    return (f"{word}: {below} of {total} past winters would leave Europe's gas stores "
+    return (f"{word}: {below} of {total} replays of the winter leave Europe's gas stores "
             f"below {LOW_LINE}% full on 31 March.")
 
 
-def one_setting(paths) -> dict:
+def summary(paths: np.ndarray) -> dict:
     """The numbers the page needs for one slider position."""
-    ends = finishes(paths)["full_pct"]
-    daily = paths.groupby("date")["full_pct"]
+    ends = paths[:, -1]
     return {
-        "middle": round(ends.median(), 1),
-        "worst": round(ends.min(), 1),
-        "best": round(ends.max(), 1),
+        "middle": round(float(np.median(ends)), 1),
+        "worst": round(float(ends.min()), 1),
+        "best": round(float(ends.max()), 1),
         "low": int((ends < LOW_LINE).sum()),
         "below20": int((ends < 20).sum()),
-        "winters": len(ends),
-        # For the chart: the lowest, middle and highest run on each day.
-        "path": [[round(a, 1), round(b, 1), round(c, 1)]
-                 for a, b, c in zip(daily.min(), daily.median(), daily.max())],
+        "runs": len(ends),
+        # For the chart: lowest, middle and highest replay on each day.
+        "path": np.round(np.column_stack(
+            [paths.min(0), np.median(paths, axis=0), paths.max(0)]), 1).tolist(),
     }
+
+
+def read_csv(path) -> list:
+    if not path.exists():
+        return []
+    with path.open() as f:
+        return list(csv.DictReader(f))
+
+
+def write_csv(path, rows: list) -> None:
+    path.parent.mkdir(exist_ok=True)
+    with path.open("w", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
 
 
 def save_verdict(entry: dict) -> list:
-    """Add today's verdict to the record (one per day) and return the whole record."""
-    rows = []
-    if RECORD.exists():
-        with RECORD.open() as f:
-            rows = list(csv.DictReader(f))
-    rows = [r for r in rows if r["made_on"] != entry["made_on"]] + [entry]
-    RECORD.parent.mkdir(exist_ok=True)
-    with RECORD.open("w", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=list(entry))
-        writer.writeheader()
-        writer.writerows(rows)
+    """One row per day and method, so an older method's verdict is never overwritten."""
+    key = (entry["made_on"], entry["method"])
+    rows = [r for r in read_csv(RECORD) if (r["made_on"], r["method"]) != key] + [entry]
+    write_csv(RECORD, rows)
     return rows
 
 
-def main() -> None:
-    known = known_days()
-    # The "what if" only changes days that have not happened yet.
-    change_from = min(day for day, (_, kind) in known.items() if kind == "forecast")
-    with duckdb.connect(str(DB_PATH), read_only=True) as con:
-        start = con.sql("SELECT max(date) FROM eu_storage").fetchall()[0][0]
-        runs = {str(step): simulate(con, known, step / 100, change_from) for step in SLIDER}
-    settings = {step: one_setting(paths) for step, paths in runs.items()}
-    dates = sorted({str(d)[:10] for d in runs["0"]["date"]})
+def compare_with_real(con, winter: Winter, paths: np.ndarray) -> list:
+    """Freeze what we calculated the first time, then set real readings beside it."""
+    if not CALCULATED.exists():
+        middle = np.median(paths, axis=0)
+        write_csv(CALCULATED, [
+            {"date": d.isoformat(), "calculated_pct": round(float(middle[i + 1]), 2),
+             "made_on": dt.date.today().isoformat()}
+            for i, d in enumerate(winter.days) if winter.real[i]])
+    real = {d.isoformat(): pct for d, pct in con.sql("SELECT date, full_pct FROM eu_storage").fetchall()}
+    return [{"date": r["date"], "calculated": float(r["calculated_pct"]), "real": real[r["date"]]}
+            for r in read_csv(CALCULATED) if r["date"] in real]
 
-    today = settings["0"]
+
+def main() -> None:
+    with duckdb.connect(str(DB_PATH), read_only=True) as con:
+        winter = Winter(con)
+        settings = {f"{lng},{norway}": summary(winter.run(lng / 100, norway / 100))
+                    for lng in LNG_STEPS for norway in NORWAY_STEPS}
+        check = compare_with_real(con, winter, winter.run())
+        tests = backtest(con)
+
+    today = settings["0,0"]
     entry = {
         "made_on": dt.date.today().isoformat(),
-        "storage_data_to": start.isoformat(),
+        "method": METHOD,
+        "storage_data_to": winter.start.isoformat(),
         "low_line_pct": LOW_LINE,
-        "verdict": verdict(today["low"], today["winters"]),
+        "verdict": verdict(today["low"], today["runs"]),
         "middle_pct": today["middle"],
         "worst_pct": today["worst"],
         "best_pct": today["best"],
-        "winters_below_line": today["low"],
+        "runs_below_line": today["low"],
+        "runs": today["runs"],
     }
-    data = {"low_line": LOW_LINE, "dates": dates, "settings": settings,
-            "record": save_verdict(entry), "today": entry}
-    page = TEMPLATE.read_text().replace("__DATA__", json.dumps(data, separators=(",", ":")))
-    PAGE.write_text(page)
+    calculated = read_csv(CALCULATED)
+    why = WHY.read_text().strip()
+    data = {
+        "low_line": LOW_LINE,
+        "dates": [d.isoformat() for d in [winter.start] + winter.days],
+        "settings": settings,
+        "record": save_verdict(entry),
+        "today": entry,
+        "check": check,
+        "calculated_last": calculated[-1] if calculated else None,
+        "tests": tests,
+        "why": "" if why.startswith("TO WRITE") else why,
+    }
+    # "<" is escaped so that no text can break out of the page's script.
+    blob = json.dumps(data, separators=(",", ":")).replace("<", "\\u003c")
+    PAGE.write_text(TEMPLATE.read_text().replace("__DATA__", blob))
     print(entry["verdict"])
-    for step in ("-10", "-5", "0", "5"):
-        s = settings[step]
-        print(f"  gas arriving {int(step):+d}%: middle {s['middle']}%, {s['low']} below {LOW_LINE}%, "
-              f"{s['below20']} below 20%")
+    for key in ("0,0", "-10,0", "0,-10", "-20,-10"):
+        s = settings[key]
+        print(f"  shipments,Norway {key}: middle {s['middle']}%, {s['low']}/{s['runs']} below {LOW_LINE}%")
     print(f"Saved {PAGE.relative_to(REPO_ROOT)}")
 
 

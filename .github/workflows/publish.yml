@@ -1,0 +1,57 @@
+# Builds the web page on GitHub's computers. It NEVER runs by itself.
+# To go public: (1) write your explanation in web/why.txt, (2) in the repo's
+# Settings > Pages choose "GitHub Actions", (3) Actions > "Publish page" >
+# Run workflow, and tick "publish".
+name: Publish page
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Make the page public"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt
+      - run: |
+          python scripts/download_entsog.py
+          python scripts/download_weather.py
+          python scripts/download_weather_forecast.py
+          python scripts/download_eurostat.py
+          python scripts/build_m1.py
+          python scripts/build_preview.py
+      - name: Refuse to publish without your explanation
+        if: inputs.publish
+        run: |
+          if grep -q "^TO WRITE" web/why.txt; then
+            echo "Write your explanation in web/why.txt first."; exit 1
+          fi
+      - run: mkdir site && cp web/preview.html site/index.html
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+
+  publish:
+    if: inputs.publish
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
