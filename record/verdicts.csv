@@ -2,5 +2,5 @@ made_on,method,storage_data_to,low_line_pct,verdict,middle_pct,worst_pct,best_pc
 2026-12-30,weather only,2026-12-11,10,"Tight, but usually above the low line: 3 of 30 past winters would leave Europe's gas stores below 10% full on 31 March.",18.5,5.3,26.5,3,30
 2026-12-30,"weather, shipments and Norway",2026-12-11,10,"Tight, but usually above the low line: 9 of 120 replays of the winter leave Europe's gas stores below 10% full on 31 March.",19.9,3.5,34.3,9,120
 2026-12-30,"weather, shipments and Norway, extra gas on very cold days",2026-12-11,10,"Tight, but usually above the low line: 14 of 120 replays of the winter leave Europe's gas stores below 10% full on 31 March.",19.8,1.1,34.7,14,120
-2026-12-30,"pipelines also vary, 11% low line, Russian gas replaced",2026-12-11,11,"Unlikely: 22 of 120 replays, 18%, end below 11% full on 31 March.",18.7,0.0,33.4,22,120
-2026-12-30,"pipelines also vary, 11% low line, Russian gas not replaced",2026-12-11,11,"About as likely as not: 40 of 120 replays, 33%, end below 11% full on 31 March.",13.8,0.0,27.6,40,120
+2026-12-30,"pipelines also vary, 11% low line, Russian gas replaced",2026-12-11,11,"Unlikely: 21 of 120 replays, 18%, end below 11% full on 31 March.",18.9,0.0,33.6,21,120
+2026-12-30,"pipelines also vary, 11% low line, Russian gas not replaced",2026-12-11,11,"Unlikely: 39 of 120 replays, 32%, end below 11% full on 31 March.",14.1,0.0,27.9,39,120
