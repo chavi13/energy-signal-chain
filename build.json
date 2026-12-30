@@ -1,1 +1,1 @@
-{"built_at": "2026-12-30T18:35:03Z", "main_sha": "eb0c1b00e4d366bd3de2ea26ec63f070bdc0459b"}
+{"built_at": "2026-12-30T19:30:07Z", "main_sha": "23e9e6f703a96210b83f61d4b9e46e3f08c13a8a", "monthly": {"latest_month": {"ships": "2026-11"}, "not_updated": {"gas and oil prices": "AttributeError: 'float' object has no attribute 'strip'"}}}
