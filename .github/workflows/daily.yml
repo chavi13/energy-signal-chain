@@ -1,0 +1,38 @@
+# Rebuilds the estimate once a day on GitHub's computers, from fresh gas flows
+# and weather. It does NOT publish anything and does not change the claude.ai
+# page: the result is a file you can download from the run.
+#
+# The storage reading does not update here: it comes from the AGSI+ file in
+# data/raw/, downloaded by hand until there is an API key.
+name: Daily rebuild
+
+on:
+  schedule:
+    - cron: "17 9 * * *"   # 09:17 UTC, 5:17 pm in Singapore
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt
+      - run: |
+          python scripts/download_entsog.py
+          python scripts/download_weather.py
+          python scripts/download_weather_forecast.py
+          python scripts/download_eurostat.py
+          python scripts/build_m1.py
+          python scripts/build_preview.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: preview
+          path: |
+            web/preview.html
+            record/
