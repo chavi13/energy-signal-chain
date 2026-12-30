@@ -1,6 +1,10 @@
-# Rebuilds the estimate once a day on GitHub's computers, from fresh gas flows
-# and weather. It does NOT publish anything and does not change the claude.ai
-# page: the result is a file you can download from the run.
+# Rebuilds the page once a day on GitHub's computers, from fresh gas flows and
+# weather, and after any change to the page on main.
+#
+# The result goes to the branch "daily-data": preview.html, the track record and
+# build.json (when and from what it was built). That branch is also where the
+# track record grows. A scheduled Claude task copies preview.html to the
+# claude.ai page. If a step fails, nothing is saved, so the last good page stays.
 #
 # The storage reading does not update here: it comes from the AGSI+ file in
 # data/raw/, downloaded by hand until there is an API key.
@@ -9,28 +13,46 @@ name: Daily rebuild
 on:
   schedule:
     - cron: "17 9 * * *"   # 09:17 UTC, 5:17 pm in Singapore
+  push:
+    branches: [main]
+    paths: ["web/**", "scripts/**", "sql/**", "story/**", "data/**", "record/**", ".github/workflows/daily.yml"]
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write   # to save the result on the daily-data branch
+
+concurrency:
+  group: daily-rebuild
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
         with:
           python-version: "3.13"
       - run: pip install -r requirements.txt
-      # The weather from the last run that worked, in case the service refuses today.
+      # The weather from the last run that worked, in case the service refuses
+      # today, and the older gas flows, so they are not downloaded every time.
       - uses: actions/cache@v4
         with:
           path: |
             data/raw/weather/temperatures.csv
             data/raw/weather/forecast.csv
-          key: weather-${{ github.run_id }}
-          restore-keys: weather-
+            data/raw/entsog
+          key: data-${{ github.run_id }}
+          restore-keys: |
+            data-
+            weather-
+      - name: Bring back the track record
+        run: |
+          if git ls-remote --exit-code origin refs/heads/daily-data; then
+            git fetch --depth=1 origin daily-data
+            git show FETCH_HEAD:record/verdicts.csv > record/verdicts.csv
+            git show FETCH_HEAD:record/calculated_level.csv > record/calculated_level.csv
+          fi
       - run: |
           python scripts/download_entsog.py
           python scripts/download_weather.py
@@ -38,6 +60,25 @@ jobs:
           python scripts/download_eurostat.py
           python scripts/build_m1.py
           python scripts/build_preview.py
+      - name: Save the result on the daily-data branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code origin refs/heads/daily-data; then
+            git fetch --depth=1 origin daily-data
+            git worktree add /tmp/out FETCH_HEAD
+          else
+            git worktree add --detach /tmp/out
+            git -C /tmp/out checkout --orphan daily-data
+            git -C /tmp/out rm -rqf .
+          fi
+          mkdir -p /tmp/out/record
+          cp web/preview.html /tmp/out/
+          cp record/verdicts.csv record/calculated_level.csv /tmp/out/record/
+          printf '{"built_at": "%s", "main_sha": "%s"}\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$GITHUB_SHA" > /tmp/out/build.json
+          git -C /tmp/out add -f preview.html build.json record
+          git -C /tmp/out commit -qm "Daily build $(date -u +%F)"
+          git -C /tmp/out push origin HEAD:daily-data
       - uses: actions/upload-artifact@v4
         with:
           name: preview
