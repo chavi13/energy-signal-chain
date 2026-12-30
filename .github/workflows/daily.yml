@@ -6,8 +6,7 @@
 # track record grows. A scheduled Claude task copies preview.html to the
 # claude.ai page. If a step fails, nothing is saved, so the last good page stays.
 #
-# The storage reading does not update here: it comes from the AGSI+ file in
-# data/raw/, downloaded by hand until there is an API key.
+# Storage is the last AGSI+ reading in data/raw/ plus ENTSOG's daily storage flows.
 name: Daily rebuild
 
 on:
@@ -52,12 +51,21 @@ jobs:
             git fetch --depth=1 origin daily-data
             git show FETCH_HEAD:record/verdicts.csv > record/verdicts.csv
             git show FETCH_HEAD:record/calculated_level.csv > record/calculated_level.csv
+            # Monthly figures fetched on earlier days, so a source that fails
+            # today keeps its last good months.
+            for f in story/oil_history.csv data/ships_monthly.csv; do
+              if git cat-file -e "FETCH_HEAD:monthly/$(basename $f)"; then
+                git show "FETCH_HEAD:monthly/$(basename $f)" > $f
+              fi
+            done
           fi
       - run: |
           python scripts/download_entsog.py
           python scripts/download_weather.py
           python scripts/download_weather_forecast.py
           python scripts/download_eurostat.py
+          python scripts/download_monthly.py
+          python scripts/draw_ships_chart.py
           python scripts/build_m1.py
           python scripts/build_preview.py
       - name: Save the result on the daily-data branch
@@ -72,11 +80,12 @@ jobs:
             git -C /tmp/out checkout --orphan daily-data
             git -C /tmp/out rm -rqf .
           fi
-          mkdir -p /tmp/out/record
+          mkdir -p /tmp/out/record /tmp/out/monthly
+          cp story/oil_history.csv data/ships_monthly.csv /tmp/out/monthly/
           cp web/preview.html /tmp/out/
           cp record/verdicts.csv record/calculated_level.csv /tmp/out/record/
-          printf '{"built_at": "%s", "main_sha": "%s"}\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$GITHUB_SHA" > /tmp/out/build.json
-          git -C /tmp/out add -f preview.html build.json record
+          printf '{"built_at": "%s", "main_sha": "%s", "monthly": %s}\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$GITHUB_SHA" "$(cat data/raw/monthly_status.json)" > /tmp/out/build.json
+          git -C /tmp/out add -f preview.html build.json record monthly
           git -C /tmp/out commit -qm "Daily build $(date -u +%F)"
           git -C /tmp/out push origin HEAD:daily-data
       - uses: actions/upload-artifact@v4
