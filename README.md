@@ -9,7 +9,7 @@ The hub, built first, is the European gas balance and a forecast of winter stora
 - **M0 Foundations:** done (Python, DuckDB, repo).
 - **M1 EU gas balance:** storage (AGSI+) plus daily supply and demand (ENTSOG).
   Norway is its own supply line. Demand is worked out as supply minus storage change. Weather (Open-Meteo, CC BY 4.0) explains demand. Each month is checked against Eurostat.
-- **M2 Winter risk engine:** 120 replays (weather and gas arriving), two cases for the Russian gas ban, tested on five past winters, preview page built. Not public yet.
+- **M2 Winter risk engine:** 120 replays (weather and gas arriving), two cases for the Russian gas ban, tested on five past winters, preview page built. The preview page on claude.ai is open to anyone with the link; the separate website is not published.
 
 ## Rebuild everything
 
@@ -63,6 +63,7 @@ python scripts/show.py "SELECT * FROM eu_storage_monthly ORDER BY month DESC LIM
 | `scripts/build_preview.py` | Builds `web/preview.html`, a three-step story: gas left on 31 March, gas price after low winters, when oil is cheaper |
 | `scripts/story.py` | Steps 2 and 3: price history (`story/winters.csv`) and the oil-or-gas price, in euros per MWh |
 | `record/verdicts.csv` | Each verdict as it was made, to be scored later |
+| `record/published_readings.csv` | Storage readings seen in the news, to check our calculated level. Typed in by hand |
 | `scripts/backtest.py` | Tests the method on five past winters |
 | `web/why.txt` | Your explanation. Not shown on the private page for now; going public still asks for it |
 | `.github/workflows/daily.yml` | Rebuilds the estimate once a day on GitHub. Publishes nothing; the storage reading does not update |

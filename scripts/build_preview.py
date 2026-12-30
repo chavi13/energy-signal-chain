@@ -35,6 +35,8 @@ WHY = REPO_ROOT / "web" / "why.txt"  # c's explanation, in c's own words
 PAGE = REPO_ROOT / "web" / "preview.html"
 RECORD = REPO_ROOT / "record" / "verdicts.csv"
 CALCULATED = REPO_ROOT / "record" / "calculated_level.csv"
+# Storage readings seen in the news, newer than our own storage file. Typed in by hand.
+PUBLISHED = REPO_ROOT / "record" / "published_readings.csv"
 
 
 def likelihood(below: int, total: int) -> str:
@@ -177,11 +179,18 @@ def main() -> None:
         record = save_verdict(entry)
     calculated = read_csv(CALCULATED)
     why = WHY.read_text().strip()
+    calculated_on = {r["date"]: float(r["calculated_pct"]) for r in calculated}
+    published = [{"date": r["date"], "published": float(r["published_pct"]), "source": r["source"],
+                  "url": r["url"], "calculated": calculated_on[r["date"]]}
+                 for r in read_csv(PUBLISHED) if r["date"] in calculated_on]
     data = {
+        "capacity": round(winter.capacity, 1),
+        "published": published,
+        # Older methods stay in the file, but the page shows only the current one.
         "low_line": LOW_LINE,
         "dates": [d.isoformat() for d in [winter.start] + winter.days],
         "settings": settings,
-        "record": record,
+        "record": [r for r in record if r["method"].startswith(METHOD)],
         "made_on": entry["made_on"],
         "storage_data_to": entry["storage_data_to"],
         "today": {case: {**{k: v for k, v in s.items() if k != "path"},

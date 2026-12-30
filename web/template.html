@@ -65,19 +65,20 @@ label{display:block;font-size:14px;margin-top:8px}
 <header>
   <div class="small">Europe's gas this winter · <span id="made"></span></div>
   <h1 id="headline"></h1>
-  <p>Why care? In past winters, finishing with very little gas was followed by dearer gas in the summer. And when gas is dear, some factories can burn oil instead.</p>
+  <p>Why care? Low gas can move the price, and when gas is dear some factories burn oil instead. In past low winters the price often rose afterwards. This time, traders expect it to fall from today's level.</p>
   <p class="small">An early estimate, not a forecast.</p>
 </header>
 
 <section>
   <h2>1. How much gas will be left on 31 March 2027?</h2>
   <p>About <span class="line"></span>% of Europe's gas storage is emergency gas that some countries lock away for a crisis. Below that line, the normal gas is finished.</p>
-  <p>From 1 January 2027 the EU bans the Russian gas that comes by ship: about 15 in every 100 units arriving by ship. The most likely case is that most of it is replaced: gas arriving by ship in Europe and the UK in December is on course for a record, about 30% above last December (<a href="https://oilpricelive.com/news/eu-ban-russian-lng-starts-jan-1-us-gas" target="_blank" rel="noopener">Kpler data, via Oil Price Live</a>). Our likely case, about <span id="likely"></span>% full, assumes all of it is replaced. The worse case, about <span id="worse"></span>%, is that nobody replaces it.</p>
+  <p>From 1 January 2027 the EU bans Russian gas sent by ship, about 15 in every 100 units arriving by ship. We think it can largely be replaced. December arrivals in Europe and the UK look set to be about 30% above last December (<a href="https://oilpricelive.com/news/eu-ban-russian-lng-starts-jan-1-us-gas" target="_blank" rel="noopener">Kpler, via Oil Price Live</a>), though our own count for the EU alone shows about 8%. So our main case assumes all of it is replaced: about <span id="likely"></span>% full. If none is, about <span id="worse"></span>%.</p>
   <div id="bars" class="bars" role="img" aria-label="How full gas storage was on 31 March in past years, and our estimate for 2027"></div>
   <p class="small">Each bar is how full storage was on 31 March. The dashed line is where emergency gas starts.</p>
   <p class="small">Last real storage reading: <b class="last"></b>. It comes from a file downloaded by hand, so it does not update by itself.</p>
   <div class="warnbox" id="warn" hidden></div>
   <ul id="cases"></ul>
+  <p class="small">The lowest replays end at 0%. That would not happen in real life: storage cannot empty that fast, and people would use less gas as prices jumped.</p>
   <h3>What others expect on 31 March 2027</h3>
   <table>
     <tbody>
@@ -104,13 +105,18 @@ label{display:block;font-size:14px;margin-top:8px}
   <h2>2. What happened to the gas price after low winters?</h2>
   <p>Why look back? To see what the price did the last times storage ran low. We took the last 11 finished winters, 2015/16 to 2025/26, and lined them up from the least gas left to the most. For each, we compared the gas price <b>during the winter</b> with the price <b>in the summer after</b>. Prices are in euros per MWh, the usual unit for gas sold in bulk.</p>
   <div id="prices"></div>
-  <p>This time could be different: a lot of new gas supply is due in 2027, and <a href="https://think.ing.com/articles/hold-for-commodities-outlook-natural-gas-prices-set-to-ease-through-2027" target="_blank" rel="noopener">ING</a> expects prices to fall.</p>
+  <p class="small">These compare the winter's average price with the summer after. Measured from March, when you already know how low storage got, the price clearly rose in 3 of those 4 winters, not 4. In 2026 it rose only 4%.</p>
+  <h3>This winter is off the chart</h3>
+  <p>Our estimate is about <span id="twh"></span> TWh of gas left. That is below every winter here (the lowest had 307 TWh, counted a slightly different way that reads a little higher). No past winter is quite like it.</p>
+  <h3>What the market expects now</h3>
+  <p>On 10 December, traders were pricing gas for summer 2027 well below January to March 2027, so they expected prices to fall from there. They still priced that summer above the winter after it (<a href="https://serbia-energy.eu/ttf-front-month-at-e78-02-mwh-as-summer-2027-gas-trades-above-winter/" target="_blank" rel="noopener">Serbia Energy</a>). A lot of new gas supply is due in 2027, and <a href="https://think.ing.com/articles/hold-for-commodities-outlook-natural-gas-prices-set-to-ease-through-2027" target="_blank" rel="noopener">ING</a> also expects prices to fall.</p>
   <p class="small">Be careful: 11 winters is very few. Other things moved prices too: Russia cut most of its gas in 2021 to 2023, and the Hormuz shipping disruption hit in 2026.</p>
 </section>
 
 <section>
   <h2>3. When is oil cheaper than gas?</h2>
   <p id="oiltext"></p>
+  <p>Gas has got cheaper since November. By late December it was lower, but still high enough that heavy fuel oil stayed cheaper (<a href="https://oilprice.com/Latest-Energy-News/World-News/European-Gas-Prices-Near-Four-Month-Low-as-Stock-Draws-Slow.html" target="_blank" rel="noopener">Oilprice.com</a>).</p>
   <div id="oil" class="bars" role="img" aria-label="Gas price compared with the price at which each oil becomes cheaper"></div>
   <p class="small">The dashed line is the gas price. A bar that stops left of the line means that oil was the cheaper fuel.</p>
   <p class="small">Be careful: only some factories and buildings have equipment that can burn oil. In 2022, switching to oil was only a small part of the fall in gas use (<a href="https://iea.org/commentaries/europe-s-energy-crisis-what-factors-drove-the-record-fall-in-natural-gas-demand-in-2022" target="_blank" rel="noopener">IEA</a>). We added 5 euros per MWh for delivering gas, which is a guess, and 80 euros per tonne for the EU's charge on CO2. The cost of installing or restarting oil equipment is left out.</p>
@@ -144,11 +150,12 @@ label{display:block;font-size:14px;margin-top:8px}
 <p class="small"><span id="testsum"></span> Letting the other pipelines vary made this test slightly worse: the middle answer missed by 5.0 points on average, against 4.7 before. The weather rule learned partly from these winters, so this test is kinder than real life. It does not test the Russian gas ban.</p>
 
 <h3>Our calculation against real readings</h3>
+<p id="published"></p>
 <p id="checktext"></p>
 <div class="scroll"><table id="checktable"></table></div>
 
 <h3>Track record</h3>
-<p>Each verdict is saved as it was made. None can be scored before 31 March 2027.</p>
+<p>Each verdict from the current method is saved as it was made. Older methods are kept in the project's files. None can be scored before 31 March 2027.</p>
 <div class="scroll"><table><thead><tr><th>Made on</th><th>Verdict</th><th>Middle</th><th>Result</th></tr></thead><tbody id="record"></tbody></table></div>
 
 <h3>What this assumes</h3>
@@ -208,7 +215,18 @@ addRow($("eurotable"), ["Month", "Ours (TWh)", "Eurostat (TWh)", "Gap", "Check"]
 for (const e of [...D.eurostat].reverse())
   addRow($("eurotable"), [month(e.month), e.ours, e.eurostat, `${e.gap > 0 ? "+" : ""}${e.gap}%`, e.warning ? "⚠ unusual" : "normal"]);
 const inside = D.tests.filter(t => t.worst <= t.actual && t.actual <= t.best).length;
-$("testsum").textContent = `The real result was inside our range in ${inside} of ${D.tests.length} winters.`;
+$("testsum").textContent = `The real result was inside our range in ${inside} of ${D.tests.length} winters. The range is very wide, so this says little on its own.`;
+$("twh").textContent = Math.round(D.today.replaced.middle * D.capacity / 100);
+if (D.published.length) {
+  const off = Math.max(...D.published.map(p => Math.abs(p.calculated - p.published)));
+  $("published").textContent = `Checked against readings published in the news: our calculated level was within ${off.toFixed(1)} points. `;
+  for (const p of D.published) {
+    const a = document.createElement("a");
+    a.href = p.url; a.target = "_blank"; a.rel = "noopener";
+    a.textContent = `${nice(p.date)}: we said ${p.calculated}%, published ${p.published}% (${p.source}). `;
+    $("published").appendChild(a);
+  }
+}
 const lowest = Math.min(...D.march.map(m => m.pct));
 const high = Math.max(D.today.replaced.middle, D.today.lost.middle);
 $("headline").textContent = high < lowest
@@ -224,14 +242,14 @@ function bar(label, value, max, cls, mark, text) {
 function storage(yours) {
   $("bars").replaceChildren(
     ...D.march.map(m => bar(`${m.year}`, m.pct, 70, "", D.low_line, `${Math.round(m.pct)}%`)),
-    bar("2027, likely", D.today.replaced.middle, 70, "est", D.low_line, `${Math.round(D.today.replaced.middle)}%`),
+    bar("2027, main", D.today.replaced.middle, 70, "est", D.low_line, `${Math.round(D.today.replaced.middle)}%`),
     bar("2027, worse", D.today.lost.middle, 70, "est", D.low_line, `${Math.round(D.today.lost.middle)}%`),
     ...(yours === null ? [] : [bar("2027, your choice", yours, 70, "warm", D.low_line, `${Math.round(yours)}%`)]));
 }
 $("likely").textContent = Math.round(D.today.replaced.middle);
 $("worse").textContent = Math.round(D.today.lost.middle);
 $("ours").textContent = `about ${Math.round(D.today.replaced.middle)}%, or ${Math.round(D.today.lost.middle)}% if nothing is replaced`;
-for (const [key, name] of [["replaced", "Likely case (other countries fill the gap)"], ["lost", "Worse case (nobody fills the gap)"]]) {
+for (const [key, name] of [["replaced", "Main case (other countries fill the gap)"], ["lost", "Worse case (nobody fills the gap)"]]) {
   const t = D.today[key], li = document.createElement("li");
   li.textContent = `${name}: finishing the normal gas is ${t.word} (${t.low} of ${t.runs} replays). The 2027 bar is the middle replay; they range from ${Math.round(t.worst)}% to ${Math.round(t.best)}%.`;
   $("cases").appendChild(li);
