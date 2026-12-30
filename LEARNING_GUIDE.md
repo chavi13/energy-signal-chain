@@ -420,8 +420,10 @@ Norwegian pipes land (France, Belgium, the Netherlands, Germany, Denmark).
 
 ## 8e. M2 stage 1: weather luck
 
-**Question:** if the rest of this winter had the weather of a past winter, where would storage
-be on 31 March? We ask it once for each of 30 winters.
+**Question:** where will storage be on 31 March? Each day uses the best temperature we have: the
+real one if the day has happened, the forecast for about the next 10 days, and after that the same
+date in a past winter, run once for each of 30 winters. (c's idea: why pretend when we can get the
+weather?) The result figures below were made before this change.
 
 **The four stages:** 1 weather luck (this one). 2 add LNG and Norway luck, which gives odds.
 3 test on past winters and keep a public scorecard. 4 what-if sliders.
