@@ -3,7 +3,7 @@
 --
 --   supply - demand = storage change
 --
---   supply = LNG + pipeline imports (minus exports) + EU production
+--   supply = LNG + Norway + other pipeline imports (minus exports) + EU production
 --
 -- DEMAND comes two ways:
 --   measured_demand  what ENTSOG publishes. INCOMPLETE: for example most
@@ -29,6 +29,19 @@ INSERT INTO entsog_duplicates VALUES
     ('DE-TSO-0018', 'LNG-00079', 'Baltic Energy Gate LNG: reported by two operators'),
     ('ES-TSO-0006', 'VTP-00043', 'Spain virtual LNG tank: the sum of the real terminals');
 
+-- The border points where gas pipes from Norway land in the EU.
+-- ENTSOG's point list marks each of these as coming from "NO".
+-- (Norway's gas to the UK is not here: the UK is outside the EU.)
+CREATE OR REPLACE TABLE entsog_norway (point VARCHAR, place VARCHAR);
+INSERT INTO entsog_norway VALUES
+    ('ITP-00045', 'Dunkerque, France'),
+    ('ITP-00106', 'Zeebrugge, Belgium'),
+    ('ITP-00160', 'Emden, Netherlands side'),
+    ('ITP-00080', 'Emden, Germany (OGE)'),
+    ('ITP-00081', 'Emden, Germany (GUD)'),
+    ('ITP-00126', 'Dornum, Germany'),
+    ('ITP-00630', 'North Sea entry, Denmark');
+
 CREATE OR REPLACE TABLE eu_gas_balance AS
 WITH counted AS (
     -- ANTI JOIN = keep only rows that do NOT match the duplicates list.
@@ -44,8 +57,16 @@ daily AS (
     SELECT
         date,
         coalesce(sum(gwh) FILTER (source = 'lng'        AND direction = 'entry'), 0) AS lng_gwh,
-        coalesce(sum(gwh) FILTER (source = 'pipeline'   AND direction = 'entry'), 0)
-          - coalesce(sum(gwh) FILTER (source = 'pipeline' AND direction = 'exit'), 0) AS pipeline_gwh,
+        -- Norway: pipeline rows whose point IS on the Norway list.
+        coalesce(sum(gwh) FILTER (source = 'pipeline' AND direction = 'entry'
+                                  AND point IN (SELECT point FROM entsog_norway)), 0)
+          - coalesce(sum(gwh) FILTER (source = 'pipeline' AND direction = 'exit'
+                                  AND point IN (SELECT point FROM entsog_norway)), 0) AS norway_gwh,
+        -- Every other pipeline: the same sum for points NOT on the list.
+        coalesce(sum(gwh) FILTER (source = 'pipeline' AND direction = 'entry'
+                                  AND point NOT IN (SELECT point FROM entsog_norway)), 0)
+          - coalesce(sum(gwh) FILTER (source = 'pipeline' AND direction = 'exit'
+                                  AND point NOT IN (SELECT point FROM entsog_norway)), 0) AS other_pipeline_gwh,
         coalesce(sum(gwh) FILTER (source = 'production' AND direction = 'entry'), 0)
           - coalesce(sum(gwh) FILTER (source = 'production' AND direction = 'exit'), 0) AS production_gwh,
         -- Demand: gas leaving to local networks and big users,
@@ -64,11 +85,13 @@ SELECT
     d.date,
     s.gas_year,
     d.lng_gwh,
-    d.pipeline_gwh,
+    d.norway_gwh,
+    d.other_pipeline_gwh,
     d.production_gwh,
-    d.lng_gwh + d.pipeline_gwh + d.production_gwh                       AS supply_gwh,
+    d.lng_gwh + d.norway_gwh + d.other_pipeline_gwh + d.production_gwh  AS supply_gwh,
     s.net_flow_gwh                                                      AS storage_change_gwh,
-    d.lng_gwh + d.pipeline_gwh + d.production_gwh - s.net_flow_gwh      AS implied_demand_gwh,
+    d.lng_gwh + d.norway_gwh + d.other_pipeline_gwh + d.production_gwh
+        - s.net_flow_gwh                                                AS implied_demand_gwh,
     d.measured_demand_gwh,
     d.entsog_storage_change_gwh,
     -- Two independent sources for the same thing: how far apart are they?

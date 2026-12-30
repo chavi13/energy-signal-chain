@@ -61,7 +61,7 @@ CHECKS = [
     (
         "no day with a whole source missing",
         """SELECT count(*) FROM eu_gas_balance
-           WHERE lng_gwh <= 0 OR pipeline_gwh <= 0 OR production_gwh <= 0
+           WHERE lng_gwh <= 0 OR norway_gwh <= 0 OR other_pipeline_gwh <= 0 OR production_gwh <= 0
               OR measured_demand_gwh <= 0""",
     ),
     (
@@ -124,7 +124,7 @@ def print_summary(con: duckdb.DuckDBPyConnection) -> None:
     ).show()
 
     print("EU gas balance by year, TWh (the latest year is not complete):")
-    con.sql("SELECT * EXCLUDE (entsog_storage_change_twh) FROM eu_gas_yearly").show(max_width=200)
+    con.sql("SELECT * EXCLUDE (entsog_storage_change_twh) FROM eu_gas_yearly").show(max_width=250)
 
     print("Same storage change from two sources (TWh):")
     con.sql(
