@@ -70,8 +70,8 @@ def world_bank_gas():
     column = next(c for c in sheet.columns
                   if sheet[c].head(12).astype(str).str.strip().str.startswith("Natural gas, Europe").any())
     result = {}
-    for month, value in zip(sheet[0].astype(str), sheet[column]):
-        found = re.fullmatch(r"(\d{4})M(\d{2})", month.strip())
+    for month, value in zip(sheet[0], sheet[column]):
+        found = re.fullmatch(r"(\d{4})M(\d{2})", str(month).strip())
         if found and number(value) is not None:
             result[f"{found[1]}-{found[2]}"] = number(value)
     return result
