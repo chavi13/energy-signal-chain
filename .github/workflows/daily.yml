@@ -11,7 +11,9 @@ name: Daily rebuild
 
 on:
   schedule:
-    - cron: "17 9 * * *"   # 09:17 UTC, 5:17 pm in Singapore
+    # GitHub can start a timed run hours late or drop it, so there are three
+    # tries before the page is copied at 12:41 UTC (8:41 pm in Singapore).
+    - cron: "17 5,7,9 * * *"   # 1:17, 3:17 and 5:17 pm in Singapore
   push:
     branches: [main]
     paths: ["web/**", "scripts/**", "sql/**", "story/**", "data/**", "record/**", ".github/workflows/daily.yml"]
