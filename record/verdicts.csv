@@ -6,3 +6,5 @@ made_on,method,storage_data_to,low_line_pct,verdict,middle_pct,worst_pct,best_pc
 2026-12-30,"pipelines also vary, 11% low line, Russian gas not replaced",2026-12-11,11,"About as likely as not: 40 of 120 replays, 33%, end below 11% full on 31 March.",13.9,0.0,27.7,40,120
 2026-12-31,"pipelines also vary, 11% low line, Russian gas replaced",2026-12-11,11,"Unlikely: 20 of 120 replays, 17%, end below 11% full on 31 March.",19.8,0.3,35.0,20,120
 2026-12-31,"pipelines also vary, 11% low line, Russian gas not replaced",2026-12-11,11,"Unlikely: 35 of 120 replays, 29%, end below 11% full on 31 March.",15.1,0.0,29.2,35,120
+2027-01-01,"pipelines also vary, 11% low line, Russian gas replaced",2026-12-11,11,"Unlikely: 20 of 120 replays, 17%, end below 11% full on 31 March.",19.3,0.0,34.7,20,120
+2027-01-01,"pipelines also vary, 11% low line, Russian gas not replaced",2026-12-11,11,"Unlikely: 37 of 120 replays, 31%, end below 11% full on 31 March.",14.5,0.0,29.0,37,120
